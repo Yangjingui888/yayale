@@ -58,22 +58,22 @@ Pages.home = (el) => {
 
   el.innerHTML = `
     <div class="hero">
-      <h1>${greet()}，<br>小小探险家！</h1>
-      <p>今天也来认识一个新朋友吧</p>
-      <div class="hero-row">
-        <button class="hero-btn" data-go="#/learn/letters">继续学习 <span>→</span></button>
-        <span class="hero-pet">${skinVisual(teaserPet, Store.curSkin(pi))}</span>
+      <img class="hero-art" src="assets/home/rabbit.webp" width="351" height="296" alt="">
+      <div class="hero-copy">
+        <h1>${greet()}，<br>小小探险家！</h1>
+        <p>今天也来认识一个新朋友吧</p>
+        <button class="primary hero-btn" data-go="#/learn/letters">继续学习 <span aria-hidden="true">→</span></button>
       </div>
     </div>
 
     <div class="section-head"><h2>今天学什么？</h2><button id="rules">奖励规则</button></div>
     <div class="modules">
-      <button class="module m-blue" data-go="#/learn/letters"><em>英语</em><b>字母乐园</b><small>听一听 · 读一读</small><span class="ico">🔤</span></button>
-      <button class="module m-pink" data-go="#/learn/words"><em>英语</em><b>单词乐园</b><small>看图学单词</small><span class="ico">🍎</span></button>
-      <button class="module m-lavender" data-go="#/learn/hanzi"><em>汉字</em><b>汉字小课堂</b><small>描一描 · 认一认</small><span class="ico">🖌️</span></button>
-      <button class="module m-green" data-go="#/learn/pinyin"><em>拼音</em><b>拼音小火车</b><small>听音来拼读</small><span class="ico">🚂</span></button>
-      <button class="module m-orange" data-go="#/learn/math"><em>数学</em><b>数学乐园</b><small>数数 · 口算 · 口诀</small><span class="ico">🔢</span></button>
-      <button class="module m-rose" data-go="#/learn/chengyu"><em>成语</em><b>成语接龙</b><small>《登鹳雀楼》20 字龙头</small><span class="ico">🐉</span></button>
+      <button class="module m-blue" data-go="#/learn/letters"><em>英语</em><b>字母乐园</b><small>听一听 · 读一读</small><img class="module-art" src="assets/home/letters.webp" alt=""></button>
+      <button class="module m-blue" data-go="#/learn/words"><em>英语</em><b>单词乐园</b><small>看图学单词</small><img class="module-art" src="assets/home/words.webp" alt=""></button>
+      <button class="module m-lavender" data-go="#/learn/hanzi"><em>汉字</em><b>汉字小课堂</b><small>描一描 · 认一认</small><img class="module-art" src="assets/home/hanzi.webp" alt=""></button>
+      <button class="module m-lavender" data-go="#/learn/pinyin"><em>拼音</em><b>拼音小火车</b><small>听音来拼读</small><img class="module-art" src="assets/home/pinyin.webp" alt=""></button>
+      <button class="module m-rose" data-go="#/learn/math"><em>数学</em><b>数学乐园</b><small>数数 · 口算 · 口诀</small><img class="module-art" src="assets/home/math.webp" alt=""></button>
+      <button class="module m-rose" data-go="#/learn/chengyu"><em>成语</em><b>成语接龙</b><small>《登鹳雀楼》20 字龙头</small><img class="module-art" src="assets/home/chengyu.webp" alt=""></button>
     </div>
 
     <div class="progress-card">
@@ -105,9 +105,9 @@ Pages.home = (el) => {
 const LEARN_META = {
   letters: { title: '字母乐园', sub: '跟着小伙伴，一起开口读 · 26 个字母', emoji: '🦊', grad: 'g-blue', steps: '发音认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: ['A-Z', '已学', '待学习'] },
   words:   { title: '单词乐园', sub: '看图识词 · 8 大主题', emoji: '🍎', grad: 'g-pink', steps: '看图认词 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
-  hanzi:   { title: '汉字小课堂', sub: '描一描 · 认一认 · 8 组常用字', emoji: '🖌️', grad: 'g-lavender', steps: '字形认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
-  pinyin:  { title: '拼音小火车', sub: '听音来拼读 · 声母韵母', emoji: '🚂', grad: 'g-green', steps: '拼音认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
-  math:    { title: '数学乐园', sub: '数数 · 100 以内加减 · 九九乘法表', emoji: '🔢', grad: 'g-orange', steps: '数字认知 → 描一描数字 → 开口认算式 → 口算闯关', filters: null },
+  hanzi:   { title: '汉字小课堂', sub: `描一描 · 认一认 · ${HANZI_GROUPS.reduce((sum, group) => sum + group.items.length, 0)} 个常用字`, emoji: '🖌️', grad: 'g-lavender', steps: '字形认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
+  pinyin:  { title: '拼音小火车', sub: '听音来拼读 · 声母韵母', emoji: '🚂', grad: 'g-lavender', steps: '拼音认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
+  math:    { title: '数学乐园', sub: '数数 · 100 以内加减 · 九九乘法表', emoji: '🔢', grad: 'g-rose', steps: '数字认知 → 描一描数字 → 开口认算式 → 口算闯关', filters: null },
   chengyu: { title: '成语接龙', sub: '《登鹳雀楼》20 字龙头 · 每字 12 条成语', emoji: '🐉', grad: 'g-rose', steps: '读整条接龙链 → 描红龙字 → AI跟读成语 → 接龙闯关', filters: null },
 };
 /* 学习页顶部入口 tab（数学等模块按课时练习集自动回退；字母的「音标」已提升为上方视图切换不入此行；接龙为成语模块专属玩法，不在字母出现） */
@@ -150,11 +150,12 @@ function playIpaAudio(item, cardEl) {
 Pages.learn = (el, module) => {
   if (!LEARN_META[module]) return location.hash = '#/home';
   const meta = LEARN_META[module];
-  const filters = meta.filters || ['全部'].concat(
+  const isHanzi = module === 'hanzi';
+  const filters = isHanzi ? HANZI_GROUPS.map(g => g.name) : meta.filters || ['全部'].concat(
     module === 'words' ? WORD_THEMES.map(t => t.name) :
     module === 'pinyin' ? PINYIN_GROUPS.map(g => g.name) :
     module === 'math' ? MATH_GROUPS.map(g => g.name) :
-    module === 'chengyu' ? CHENGYU_GROUPS.map(g => g.em + ' ' + g.name) : HANZI_GROUPS.map(g => g.name));
+    CHENGYU_GROUPS.map(g => g.em + ' ' + g.name));
   let fi = 0;
   el.innerHTML = `
     <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
@@ -169,19 +170,25 @@ Pages.learn = (el, module) => {
       ${learnTabsOf(module).map(t => `<button data-tab="${t[0]}">${t[1]}</button>`).join('')}
     </div>
     <div class="lesson-filter" id="flt"></div>
+    ${isHanzi ? `<div class="hanzi-group-nav" role="group" aria-label="汉字分组导航">
+      <button class="primary ghost" id="hzPrev">上一组</button>
+      <button class="primary ghost" id="hzNext">下一组</button>
+    </div>` : ''}
     <div class="lesson-list" id="lessonList"></div>
     <div class="ipa-panel" id="ipaPanel" hidden></div>
-    <button class="play-row" id="modPlay" style="width:100%;margin-top:12px"><span>🔊 ${module === 'chengyu' ? '点我听当前课时的成语接龙' : module === 'letters' ? '点我听当前课时发音（音标页连播全体音标）' : '点我听当前模块标准发音'}</span><span class="rp">播放声音</span></button>`;
+    <button class="play-row" id="modPlay"><span>🔊 ${module === 'chengyu' ? '点我听当前课时的成语接龙' : module === 'letters' ? '点我听当前课时发音（音标页连播全体音标）' : '点我听当前模块标准发音'}</span><span class="rp">播放声音</span></button>`;
   el.querySelector('#pgBack').onclick = () => { TTS.stop(); stopIpaAudio(); location.hash = '#/home'; };
 
   /* 当前课时：第一个未整体完成的行 */
   const list = Learn.LESSONS(module);
-  const curIdx = () => { const k = list.findIndex(x => !lessonDone(module, x.id)); return k < 0 ? 0 : k; };
+  const currentLesson = () => {
+    const lessons = isHanzi ? list.filter(rowVisible) : list;
+    return lessons.find(x => !lessonDone(module, x.id)) || lessons[0];
+  };
 
   function categoryOf(x) {
     if (module === 'words') return WORD_THEMES[+String(x.id).split('_')[0]].name;
     if (module === 'pinyin') return PINYIN_GROUPS[+String(x.id).split('_')[0]].name;
-    if (module === 'hanzi') return HANZI_GROUPS[+String(x.id).split('_')[0]].name;
     if (module === 'chengyu') return CHENGYU_GROUPS[+String(x.id).split('_')[0]].em + ' ' + CHENGYU_GROUPS[+String(x.id).split('_')[0]].name;
     if (module === 'math') {
       const id = String(x.id);
@@ -190,6 +197,7 @@ Pages.learn = (el, module) => {
     return '';
   }
   function rowVisible(x) {
+    if (isHanzi) return x.id.startsWith(fi + '_');
     if (fi === 0) return true;
     if (module === 'letters') {
       const doneRow = lessonDone(module, x.id);
@@ -199,7 +207,25 @@ Pages.learn = (el, module) => {
   }
 
   const flt = el.querySelector('#flt'), lst = el.querySelector('#lessonList');
+  const prevGroup = el.querySelector('#hzPrev'), nextGroup = el.querySelector('#hzNext');
+  function selectGroup(index) {
+    fi = index;
+    UI.sfx.tap();
+    flt.querySelector('select').value = fi;
+    prevGroup.disabled = fi === 0;
+    nextGroup.disabled = fi === filters.length - 1;
+    paintList();
+  }
   function paintFilter() {
+    if (isHanzi) {
+      flt.innerHTML = `<label class="hanzi-group-picker" for="hzGroup">字组
+        <select id="hzGroup">${filters.map((name, index) => `<option value="${index}">${index + 1} / ${filters.length} · ${name}</option>`).join('')}</select>
+      </label>`;
+      flt.querySelector('select').onchange = (event) => selectGroup(Number(event.target.value));
+      prevGroup.disabled = fi === 0;
+      nextGroup.disabled = fi === filters.length - 1;
+      return;
+    }
     flt.innerHTML = filters.map((n, k) => `<button class="${k === fi ? 'active' : ''}" data-f="${k}">${n}</button>`).join('');
     flt.querySelectorAll('button').forEach(b => b.onclick = () => { fi = +b.dataset.f; UI.sfx.tap(); paintFilter(); paintList(); });
   }
@@ -228,6 +254,10 @@ Pages.learn = (el, module) => {
     if (!lst.children.length) lst.innerHTML = '<p class="study-sub" style="text-align:center;padding:18px">这一类全都练过啦，真棒！换个分类看看吧</p>';
   }
   learnRefresh = () => { paintList(); };
+  if (isHanzi) {
+    prevGroup.onclick = () => selectGroup(fi - 1);
+    nextGroup.onclick = () => selectGroup(fi + 1);
+  }
 
   /* ---------- 音标页签（仅字母模块）：分类筛选 + 48 音素卡片网格 ---------- */
   const ipaPanel = el.querySelector('#ipaPanel');
@@ -278,8 +308,8 @@ Pages.learn = (el, module) => {
     el.querySelectorAll('#learnTabs button').forEach(x => x.classList.toggle('active', x === b));
     if (viewSwitch) viewSwitch.querySelector('[data-view="letters"]').classList.add('active');
     showIpa(false);
-    const x = list[curIdx()];
     if (b.dataset.tab === 'learn') return;
+    const x = currentLesson();
     const want = b.dataset.tab === 'game' ? 'sound' : b.dataset.tab;
     const kinds = Learn.practicesOf(module, x.id).map(p => p.kind);
     if (want === 'chain' && !kinds.includes('chain')) { UI.toast('接龙闯关在「成语接龙」模块里哦'); el.querySelectorAll('#learnTabs button').forEach(y => y.classList.toggle('active', y.dataset.tab === 'learn')); return; }
@@ -308,7 +338,7 @@ Pages.learn = (el, module) => {
       UI.toast(`开始连播「${ipaFilters[ipaFi]}」共 ${items.length} 个音标`);
       return;
     }
-    UI.sfx.pop(); TTS.speak(list[curIdx()].play);
+    UI.sfx.pop(); TTS.speak(currentLesson().play);
   };
   paintFilter(); paintList();
 };
@@ -743,19 +773,14 @@ Pages.login = (el) => {
           <label class="fld"><span>账号</span><input id="lu" placeholder="2-12 位，如：小明"></label>
           <label class="fld"><span>密码</span><input id="lp" type="password" placeholder="至少 4 位"></label>
           <label class="fld"><span>昵称（选填）</span><input id="ln" maxlength="8" placeholder="和账号一样"></label>
-          <div class="fld fld-avatar"><span>选个头像</span>
-            <div class="avatar-grid">${Auth.AVATARS.map(a => `<button type="button" data-a="${a}" class="${a === pickedAvatar ? 'on' : ''}">${a}</button>`).join('')}</div>
-          </div>
+          ${AvatarBadge.picker(Auth.AVATARS, pickedAvatar, '选个头像')}
           <button class="primary login-submit" id="doReg">注册并进入 →</button>`}
           <div class="form-err" id="loginErr" hidden></div>
         </div>
       </div>`;
     decoratePasswordInputs(el);
     el.querySelectorAll('.login-tabs button').forEach(b => b.onclick = () => { UI.sfx.tap(); mode = b.dataset.m; draw(); });
-    el.querySelectorAll('.avatar-grid button').forEach(b => b.onclick = () => {
-      pickedAvatar = b.dataset.a;
-      el.querySelectorAll('.avatar-grid button').forEach(x => x.classList.toggle('on', x === b));
-    });
+    AvatarBadge.bind(el, avatar => { pickedAvatar = avatar; });
     const err = m => { const e = el.querySelector('#loginErr'); e.textContent = m; e.hidden = false; };
     if (mode === 'login') {
       el.querySelector('#doLogin').onclick = async () => {
@@ -785,7 +810,7 @@ Pages.me = (el) => {
         <div><h1>个人中心</h1><small>账号与学习小档案 · 数据仅保存在本机</small></div></div>
 
       <div class="parent-card"><h3>我的账号</h3>
-        <div class="me-id"><span class="me-avatar">${a.avatar}</span>
+        <div class="me-id"><span class="me-avatar">${AvatarBadge.render(a.avatar)}</span>
           <div><b>${a.nickname}</b>${a.role === 'admin' ? '<em class="me-badge">超级管理员</em>' : ''}
             <small>账号 ${a.u} · 注册于 ${new Date(a.createdAt).toLocaleDateString()}</small></div>
         </div>
@@ -793,8 +818,7 @@ Pages.me = (el) => {
 
       <div class="parent-card"><h3>个人资料</h3>
         <label class="fld"><span>昵称</span><input id="meNick" maxlength="8" value="${a.nickname}"></label>
-        <div class="fld fld-avatar"><span>头像</span>
-          <div class="avatar-grid">${Auth.AVATARS.map(x => `<button type="button" data-a="${x}" class="${x === a.avatar ? 'on' : ''}">${x}</button>`).join('')}</div></div>
+        ${AvatarBadge.picker(Auth.AVATARS, a.avatar, '头像')}
         <button class="primary" id="meSave" style="margin-top:10px">保存资料</button>
       </div>
 
@@ -814,7 +838,7 @@ Pages.me = (el) => {
       <div class="parent-card"><h3>🛡️ 账号管理（超级管理员）</h3>
         <p class="me-note">孩子忘记了密码？在这里重置。删除账号会同时清空它在本机的学习存档。</p>
         <div class="admin-list">${Auth.listUsers().map(u => `
-          <div class="admin-row"><span class="admin-av">${u.avatar}</span>
+          <div class="admin-row"><span class="admin-av">${AvatarBadge.render(u.avatar)}</span>
             <div class="admin-info"><b>${u.nickname}</b><small>${u.u} · ${u.role === 'admin' ? '超管' : '用户'} · ${new Date(u.createdAt).toLocaleDateString()}</small></div>
             ${u.u === Auth.ADMIN ? '<span class="admin-fixed">不可操作</span>' : `<button class="mini-btn" data-reset="${u.u}">重置密码</button><button class="mini-btn danger" data-del="${u.u}">删除</button>`}
           </div>`).join('')}</div>
@@ -826,10 +850,7 @@ Pages.me = (el) => {
 
     el.querySelector('#pgBack').onclick = () => { TTS.stop(); location.hash = '#/home'; };
     let picked = a.avatar;
-    el.querySelectorAll('.avatar-grid button').forEach(b => b.onclick = () => {
-      picked = b.dataset.a;
-      el.querySelectorAll('.avatar-grid button').forEach(x => x.classList.toggle('on', x === b));
-    });
+    AvatarBadge.bind(el, avatar => { picked = avatar; });
     el.querySelector('#meSave').onclick = () => {
       Auth.updateProfile({ nickname: el.querySelector('#meNick').value, avatar: picked });
       UI.toast('资料已保存'); APP.hud(); draw();

@@ -24,7 +24,10 @@ const APP = (() => {
     document.querySelector('#hudPoints b').textContent = Store.state.points;
     const acc = Auth.get();
     const meBtn = document.getElementById('hudMe');
-    if (meBtn && acc) meBtn.textContent = acc.avatar;
+    if (meBtn && acc && meBtn.dataset.avatar !== acc.avatar) {
+      meBtn.innerHTML = AvatarBadge.render(acc.avatar);
+      meBtn.dataset.avatar = acc.avatar;
+    }
     const h = curHash();
     /* 顶部品牌栏（芽芽乐 / ⭐星星 / 🟡积分 / 头像）仅在学习首页显示，其余二级/宠物/家长/个人中心页整体隐藏 */
     const isHome = /^#\/home\/?$/.test(h) || h === '#/' || h === '';

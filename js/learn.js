@@ -10,6 +10,11 @@ const PRACTICE_DEFS = [
   { kind: 'chain',  icon: '🐉', label: '接龙闯关' },
 ];
 const PRACTICES = PRACTICE_DEFS.filter(p => p.kind !== 'quiz' && p.kind !== 'chain');   // 默认练习集（语言类模块）
+const HANZI_WORD_PRACTICES = PRACTICES.map(p => {
+  if (p.kind === 'sound') return { ...p, label: '听音选字' };
+  if (p.kind === 'match') return { ...p, label: '选字填词' };
+  return p;
+});
 
 const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 
@@ -122,16 +127,19 @@ function LESSONS(module) {
   } else {
     HANZI_GROUPS.forEach((g, gi) => g.items.forEach((h, ii) => {
       const words = h[2];
+      const hasPicture = Boolean(h[3]);
+      const examples = words.map(w => w[0]);
       list.push({
         id: gi + '_' + ii, title: `汉字 ${h[0]}`,
         visual: h[0],
         sub: `${h[1]} · ${g.name}`,
         words: words,
-        play: [{ text: `${h[0]}。${words.map(w => w[0]).join('。')}。`, lang: 'zh-CN' }],
-        follow: { lang: 'zh-CN', target: words[0][0], demo: `${h[0]}，${words[0][0]}` },
+        play: [{ text: (hasPicture ? [h[0], ...examples] : examples).join('。') + '。', lang: 'zh-CN' }],
+        follow: { lang: 'zh-CN', target: examples[0], demo: hasPicture ? `${h[0]}，${examples[0]}` : examples[0] },
         trace: [h[0]],
-        audio: [{ text: `${words[0][0]}，${h[0]}`, lang: 'zh-CN' }],
-        quizVisual: h[3], quizLabel: h[0], quizSub: words[0][0],
+        audio: [{ text: hasPicture ? `${examples[0]}，${h[0]}` : examples[0], lang: 'zh-CN' }],
+        quizVisual: h[3] || h[0], quizLabel: h[0], quizSub: words[0][0],
+        quizBlank: hasPicture ? null : examples[0].replaceAll(h[0], '＿'),
       });
     }));
   }
@@ -144,6 +152,7 @@ function lessonOf(module, index) {
 /* 某一课时可用的练习集（数学等模块按内容裁剪） */
 function practicesOf(module, index) {
   const item = lessonOf(module, index);
+  if (item?.quizBlank) return HANZI_WORD_PRACTICES;
   if (!item || !item.practices) return PRACTICES;
   return PRACTICE_DEFS.filter(p => item.practices.includes(p.kind));
 }
@@ -511,13 +520,17 @@ const Learn = (() => {
     const distract = [];
     for (let step = 1; step < list.length && distract.length < 2; step++) {
       const c = list[(pos + step) % list.length];
+      if (item.quizBlank && item.quizSub.includes(c.quizLabel)) continue;
       if (c !== item && distract.every(d => d.quizVisual !== c.quizVisual)) distract.push(c);
     }
     const opts = shuffle([{ it: item, ok: true }, ...distract.map(it => ({ it, ok: false }))]);
     const prompt = kind === 'sound'
       ? `<div class="quiz-prompt">👂 听一听，哪一个是正确答案？</div>
          <button class="play-row" id="quizPlay"><span>🔊 再听一次</span><span class="rp">播放</span></button>`
-      : `<div class="quiz-prompt">🧩 看一看，选出配对的答案</div>
+      : item.quizBlank
+        ? `<div class="quiz-prompt">🧩 看一看，哪个字能填进去？</div>
+           <div class="quiz-picture">${item.quizBlank}</div>`
+        : `<div class="quiz-prompt">🧩 看一看，选出配对的答案</div>
          <div class="quiz-picture${[...String(item.quizVisual)].length > 6 ? ' math-count' : ''}">${item.quizVisual}</div><div class="quiz-label">${item.quizSub}</div>`;
     const body = practiceShell(kind, `
       <div class="study-card">

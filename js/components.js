@@ -179,3 +179,42 @@ function TracePad(guide, onDone) {
   setTimeout(size, 30);
   return wrap;
 }
+
+/* ---------- 动物头像徽章与选择区 ---------- */
+const AvatarBadge = (() => {
+  const animals = new Map([
+    ['🦊', ['小狐狸', 'pink']], ['🐰', ['小兔子', 'lavender']],
+    ['🐼', ['小熊猫', 'blue']], ['🐨', ['小考拉', 'lavender']],
+    ['🦁', ['小狮子', 'pink']], ['🐷', ['小猪', 'pink']],
+    ['🐸', ['小青蛙', 'blue']], ['🐵', ['小猴子', 'lavender']],
+    ['🦄', ['独角兽', 'lavender']], ['🐝', ['小蜜蜂', 'pink']],
+    ['🐙', ['小章鱼', 'pink']], ['🦖', ['小恐龙', 'blue']],
+  ]);
+
+  function render(avatar) {
+    const animal = animals.get(avatar);
+    const symbol = animal || avatar === '🛡️' ? avatar : '👤';
+    return `<span class="avatar-badge avatar-badge--${animal?.[1] || 'lavender'}" aria-hidden="true"><span>${symbol}</span></span>`;
+  }
+
+  function picker(options, current, label) {
+    return `<div class="fld fld-avatar"><span id="avatarLabel">${label}</span>
+      <div class="avatar-grid" role="group" aria-labelledby="avatarLabel">${options.map(avatar => `
+        <button type="button" data-a="${avatar}" aria-pressed="${avatar === current}">
+          ${render(avatar)}<span class="avatar-name">${animals.get(avatar)?.[0] || '头像'}</span>
+        </button>`).join('')}</div>
+      </div>`;
+  }
+
+  function bind(root, onSelect) {
+    const buttons = root.querySelectorAll('.avatar-grid button');
+    buttons.forEach(button => {
+      button.onclick = () => {
+        buttons.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+        UI.sfx.tap();
+        onSelect(button.dataset.a);
+      };
+    });
+  }
+  return { render, picker, bind };
+})();
