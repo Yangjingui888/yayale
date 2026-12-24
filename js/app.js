@@ -3,9 +3,12 @@ const APP = (() => {
   const routes = {
     home:   ['home',   'Pages.home'],
     learn:  ['learn',  'Pages.learn'],
+    quest:      ['quest',      'Pages.quest'],
+    questtrack: ['questTrack', 'Pages.questTrack'],
     pets:   ['pets',   'Pages.pets'],
     pet:    ['pet',    'Pages.pet'],
     parent: ['parent', 'Pages.parent'],
+    report: ['report', 'Pages.report'],
     me:     ['me',     'Pages.me'],
   };
   /* 旧地址重定向（书签兼容） */
@@ -17,7 +20,7 @@ const APP = (() => {
   function curHash() { return location.hash || '#/home'; }
 
   /* ---------- 顶栏返回与底部导航高亮 ---------- */
-  const TAB_OF = { home: 'study', learn: 'study', pets: 'pets', pet: 'pets', parent: 'parent', me: '' };
+  const TAB_OF = { home: 'study', learn: 'study', pets: 'pets', pet: 'pets', parent: 'parent', report: 'parent', me: '' };
   function hud() {
     if (!started) return;
     document.querySelector('#hudStars b').textContent = Store.state.stars;

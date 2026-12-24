@@ -4,7 +4,7 @@ const Store = (() => {
   const OLD_KEY = 'qiqu启蒙乐园v1';        // 升级前的单一存档（迁移给首个登录账号）
   const MIG_KEY = 'qiqu-启蒙乐园-migrated';
   const defaultState = () => ({
-    v: 3,                   // 存档版本：v2→v3 食物结构从单一数字改为 [n,n,n] 三槽位
+    v: 4,                   // 存档版本：v3→v4 新增闯关乐园（quest 进度 / 已授皮肤 / 闯关日奖励计数）
     points: 0,              // 积分余额（购粮消耗；买皮肤耗星星）
     stars: 0,               // 星星余额
     lifetimePoints: 0,      // 累计积分（解锁依据，只增不减）
@@ -23,6 +23,9 @@ const Store = (() => {
     skinOwned: {},          // {petIdx: {skinId: true}}（forest 恒拥有）
     skinEquipped: {},       // {petIdx: skinId}
     daily: { date: '', keys: [] },   // 今日练过的课时（首页进度卡）
+    quest: {},              // 闯关乐园 {trackKey: {levels:{lvlKey:{p:完美次数,r:练习次数,streak:连续练习未完美}}, skip:{stageIdx:true}}}
+    questSkins: {},         // 闯关奖励已授予的皮肤 {skinId: petIdx}（全局一次性，一套皮肤只授一次）
+    questDaily: { date: '', count: 0 },   // 今日闯关发奖轮次（防刷分，跨天归零；达上限可玩但无奖励）
   });
 
   let user = null;
@@ -55,7 +58,12 @@ const Store = (() => {
       const raw = localStorage.getItem(SAVE_PREFIX + user);
       if (raw) {
         const obj = JSON.parse(raw);
-        if (obj && obj.v === 3) return Object.assign(defaultState(), obj);   // 当前版本直接装载
+        if (obj && (obj.v === 4 || obj.v === 3)) {
+          /* 当前版本直读（v3 旧档缺省 quest 字段由 defaultState 补齐），归一化到 v4：下次 save() 即自愈为新版本 */
+          const merged = Object.assign(defaultState(), obj);
+          merged.v = 4;
+          return merged;
+        }
         if (obj && obj.v === 2) {
           /* v2→v3 迁移：食物库存从单一数字改为 [n,0,0] 三槽位（旧食物全部归入第一槽） */
           const migrated = Object.assign(defaultState(), obj);
@@ -130,6 +138,58 @@ const Store = (() => {
   function equipSkin(idx, id) { s.skinEquipped[idx] = id; save(); }
   function curSkin(idx) { return s.skinEquipped[idx] || 'forest'; }
 
+  /* ---------- 闯关乐园（v4：进度 / 跳阶购买 / 皮肤奖励 / 日奖励上限） ---------- */
+  function questTrack(track) {
+    if (!s.quest[track]) s.quest[track] = { levels: {}, skip: {} };
+    if (!s.quest[track].levels) s.quest[track].levels = {};
+    if (!s.quest[track].skip) s.quest[track].skip = {};
+    return s.quest[track];
+  }
+  function questLevel(track, key) {
+    const t = questTrack(track);
+    if (!t.levels[key]) t.levels[key] = { p: 0, r: 0, streak: 0 };
+    if (t.levels[key].bs === undefined) t.levels[key].bs = 0;   // 历史最高星级（1-3，0=未拿过奖），旧档自动补 0
+    return t.levels[key];
+  }
+  /* 一轮结束登记：perfect=完美通关（全对且未用提示）；否则计练习一次并累加连续未完美（防挫败兜底依据）；
+     stars=本轮星级（1-3）：仅在发奖时传入并刷新历史最高（bs），日上限触顶不发奖也不升档，保护孩子隔天仍能补差 */
+  function questMark(track, key, perfect, stars) {
+    const lv = questLevel(track, key);
+    if (perfect) { lv.p++; lv.streak = 0; } else { lv.r++; lv.streak++; }
+    if (stars) lv.bs = Math.max(lv.bs || 0, stars);
+    save();
+  }
+  /* 积分跳阶解锁：只能买"下一个未解锁的阶"，余额不足返回 false（扣分与解锁同事务） */
+  function questSkipBuy(track, stageIdx, cost) {
+    if (Number(s.points) < cost) return false;
+    s.points -= cost;
+    questTrack(track).skip[stageIdx] = true;
+    save();
+    return true;
+  }
+  function questSkipped(track, stageIdx) { return !!(s.quest[track] && s.quest[track].skip && s.quest[track].skip[stageIdx]); }
+  /* 闯关皮肤奖励：随机授予当前宠物一套「未拥有且从未被闯关授予」的皮肤（全局一次性），自动装备；集齐返回 null（由调用方降级星星补偿） */
+  function questGrantSkin(idx) {
+    const pool = SKIN_CATALOG.filter(sk => sk[0] !== 'forest' && !skinOwned(idx, sk[0]) && !s.questSkins[sk[0]]);
+    if (!pool.length) return null;
+    const sk = pool[Math.floor(Math.random() * pool.length)];
+    s.questSkins[sk[0]] = idx;
+    buySkin(idx, sk[0]);
+    equipSkin(idx, sk[0]);
+    save();
+    return sk[0];
+  }
+  /* 闯关日奖励上限：达上限仍可玩，但不再发放货币奖励（防刷分，跨天归零） */
+  function questDailyOk() {
+    if (s.questDaily.date !== todayStr()) s.questDaily = { date: todayStr(), count: 0 };
+    return s.questDaily.count < ECON.questDailyCap;
+  }
+  function questDailyInc() {
+    if (s.questDaily.date !== todayStr()) s.questDaily = { date: todayStr(), count: 0 };
+    s.questDaily.count++;
+    save();
+  }
+
   /* ---------- 课时完成 / 练习打勾 ---------- */
   function isCompleted(key) { return s.completed.includes(key); }
   function markCompleted(key) { if (!s.completed.includes(key)) { s.completed.push(key); s.learned[learnedKey(key)] = (s.learned[learnedKey(key)] || 0) + 1; } }
@@ -188,12 +248,91 @@ const Store = (() => {
     };
   }
 
+  /* ---------- 学习报告聚合（只读统计：不发奖、不改状态、不 save） ----------
+     六模块课时总数由 pages.js 经参数传入（依赖方向：store.js 不得引用 learn.js 的 LESSONS）；
+     闯关轨道元数据来自 data.js questTracks()（低层引用合法）。
+     页面只消费返回结果渲染模板，禁止在 pages.js 重复写聚合公式。 */
+  function reportData(moduleTotals) {
+    const st = stats();
+    /* 近 14 天每日完成练习数：practiceRecords 按 completedAt 归一本地日聚合；
+       覆盖判定 = 该天不早于最早一条记录（500 条裁剪范围外的天 covered=false，页面如实空位展示） */
+    const now = new Date();
+    const dayKey = d => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    const days = [];
+    const dayMap = {};
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const o = { label: (d.getMonth() + 1) + '/' + d.getDate(), count: 0, covered: false };
+      days.push(o); dayMap[dayKey(d)] = o;
+    }
+    let firstMs = Infinity;
+    s.practiceRecords.forEach(r => {
+      const d = new Date(r.completedAt);
+      const t = d.getTime(); if (t < firstMs) firstMs = t;
+      const o = dayMap[dayKey(d)];
+      if (o) o.count++;
+    });
+    if (isFinite(firstMs)) {
+      const fd = new Date(firstMs);
+      const fMs0 = new Date(fd.getFullYear(), fd.getMonth(), fd.getDate()).getTime();
+      for (let i = 0; i < days.length; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (13 - i));
+        days[i].covered = d.getTime() >= fMs0;
+      }
+    }
+    /* 练习熟练度（按类型）：次数 + 平均星级（1-3，旧记录无分按 3 计） */
+    const kinds = {};
+    s.practiceRecords.forEach(r => {
+      const k = kinds[r.kind] || (kinds[r.kind] = { count: 0, starSum: 0 });
+      k.count++; k.starSum += (r.score || 3);
+    });
+    Object.keys(kinds).forEach(k => {
+      kinds[k].avg = Math.round(kinds[k].starSum / kinds[k].count * 10) / 10;
+      delete kinds[k].starSum;
+    });
+    /* 闯关四轨汇总：解锁阶数 / 完美通关 / 练习轮次 / 最高星级（bs）；从未动过的轨 played=false 供空态 */
+    const tracks = questTracks().map(t => {
+      const q = s.quest[t.key] || { levels: {}, skip: {} };
+      const lvls = q.levels || {};
+      let perfect = 0, practice = 0, best = 0, doneLevels = 0;
+      Object.keys(lvls).forEach(k => {
+        const lv = lvls[k];
+        perfect += lv.p || 0; practice += lv.r || 0; best = Math.max(best, lv.bs || 0);
+        if ((lv.p || 0) >= 1) doneLevels++;
+      });
+      /* 已解锁阶数：第 1 阶恒解锁；后续阶 = 上一阶全部小关完美或积分购买（与页面 questStageUnlocked 同口径） */
+      let unlockedStages = 0;
+      for (let si = 0; si < t.stages.length; si++) {
+        const ok = si === 0 || !!(q.skip && q.skip[si]) ||
+          t.stages[si - 1].levels.every(lv => (lvls[lv.key] || {}).p >= 1);
+        if (!ok) break;
+        unlockedStages++;
+      }
+      return {
+        key: t.key, name: t.name, em: t.em,
+        stages: t.stages.length,
+        levels: t.stages.reduce((n, stg) => n + stg.levels.length, 0),
+        doneLevels, perfect, practice, bestStars: best, unlockedStages,
+        played: doneLevels > 0 || practice > 0 || Object.keys(lvls).length > 0,
+      };
+    });
+    /* 模块进度：learned 计数 + 传入的分母（缺省 0 时页面按空态处理） */
+    const modules = {};
+    Object.keys(s.learned).forEach(m => {
+      modules[m] = { learned: s.learned[m] || 0, total: Number((moduleTotals && moduleTotals[m]) || 0) };
+    });
+    return {
+      overview: { minutes: st.minutes, lifetimePoints: st.lifetime, stars: st.stars, lessons: s.completed.length },
+      modules, days, kinds, tracks,
+    };
+  }
+
   /* ---------- 存档导出 / 导入 / 重置 ---------- */
   function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
   function importCode(code) {
     try {
       const obj = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
-      if (typeof obj !== 'object' || !obj.v || obj.v > 3) return false;
+      if (typeof obj !== 'object' || !obj.v || obj.v > 4) return false;
       /* v2 导入兼容：迁移食物结构 */
       if (obj.v === 2) {
         obj.v = 3;
@@ -217,7 +356,8 @@ const Store = (() => {
     initUnlockQueue, checkUnlock, popUnlock, peekUnlock, unlockCount,
     petLevel, petAff, isUnlocked, addFood, foodCount, takeFood, addAffection,
     skinOwned, buySkin, equipSkin, curSkin,
+    questTrack, questLevel, questMark, questSkipBuy, questSkipped, questGrantSkin, questDailyOk, questDailyInc,
     isCompleted, markCompleted, recordPractice, practiceDone, recordList, keyOf,
-    tick, stats, dailyCount, exportCode, importCode, reset,
+    tick, stats, dailyCount, reportData, exportCode, importCode, reset,
   };
 })();

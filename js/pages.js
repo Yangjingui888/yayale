@@ -69,11 +69,12 @@ Pages.home = (el) => {
     <div class="section-head"><h2>今天学什么？</h2><button id="rules">奖励规则</button></div>
     <div class="modules">
       <button class="module m-blue" data-go="#/learn/letters"><em>英语</em><b>字母乐园</b><small>听一听 · 读一读</small><img class="module-art" src="assets/home/letters.webp" alt=""></button>
-      <button class="module m-blue" data-go="#/learn/words"><em>英语</em><b>单词乐园</b><small>看图学单词</small><img class="module-art" src="assets/home/words.webp" alt=""></button>
+      <button class="module m-cyan" data-go="#/learn/words"><em>英语</em><b>单词乐园</b><small>看图学单词</small><img class="module-art" src="assets/home/words.webp" alt=""></button>
       <button class="module m-lavender" data-go="#/learn/hanzi"><em>汉字</em><b>汉字小课堂</b><small>描一描 · 认一认</small><img class="module-art" src="assets/home/hanzi.webp" alt=""></button>
-      <button class="module m-lavender" data-go="#/learn/pinyin"><em>拼音</em><b>拼音小火车</b><small>听音来拼读</small><img class="module-art" src="assets/home/pinyin.webp" alt=""></button>
-      <button class="module m-rose" data-go="#/learn/math"><em>数学</em><b>数学乐园</b><small>数数 · 口算 · 口诀</small><img class="module-art" src="assets/home/math.webp" alt=""></button>
-      <button class="module m-rose" data-go="#/learn/chengyu"><em>成语</em><b>成语接龙</b><small>《登鹳雀楼》20 字龙头</small><img class="module-art" src="assets/home/chengyu.webp" alt=""></button>
+      <button class="module m-rose" data-go="#/learn/pinyin"><em>拼音</em><b>拼音小火车</b><small>听音来拼读</small><img class="module-art" src="assets/home/pinyin.webp" alt=""></button>
+      <button class="module m-green" data-go="#/learn/math"><em>数学</em><b>数学乐园</b><small>数数 · 口算 · 口诀</small><img class="module-art" src="assets/home/math.webp" alt=""></button>
+      <button class="module m-orange" data-go="#/learn/chengyu"><em>成语</em><b>成语接龙</b><small>《登鹳雀楼》20 字龙头</small><img class="module-art" src="assets/home/chengyu.webp" alt=""></button>
+      <button class="module m-sun" data-go="#/quest"><em>闯关</em><b>闯关乐园</b><small>拼音 · 数学 · 英语 · 古诗</small><span class="module-em">🎡</span></button>
     </div>
 
     <div class="progress-card">
@@ -107,7 +108,7 @@ const LEARN_META = {
   words:   { title: '单词乐园', sub: '看图识词 · 8 大主题', emoji: '🍎', grad: 'g-pink', steps: '看图认词 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
   hanzi:   { title: '汉字小课堂', sub: `描一描 · 认一认 · ${HANZI_GROUPS.reduce((sum, group) => sum + group.items.length, 0)} 个常用字`, emoji: '🖌️', grad: 'g-lavender', steps: '字形认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
   pinyin:  { title: '拼音小火车', sub: '听音来拼读 · 声母韵母', emoji: '🚂', grad: 'g-lavender', steps: '拼音认知 → 描红练习 → AI跟读 → 小游戏闯关', filters: null },
-  math:    { title: '数学乐园', sub: '数数 · 100 以内加减 · 九九乘法表', emoji: '🔢', grad: 'g-rose', steps: '数字认知 → 描一描数字 → 开口认算式 → 口算闯关', filters: null },
+  math:    { title: '数学乐园', sub: '数数 · 100 以内加减 · 九九乘法表', emoji: '💯', grad: 'g-rose', steps: '数字认知 → 描一描数字 → 开口认算式 → 口算闯关', filters: null },
   chengyu: { title: '成语接龙', sub: '《登鹳雀楼》20 字龙头 · 每字 12 条成语', emoji: '🐉', grad: 'g-rose', steps: '读整条接龙链 → 描红龙字 → AI跟读成语 → 接龙闯关', filters: null },
 };
 /* 学习页顶部入口 tab（数学等模块按课时练习集自动回退；字母的「音标」已提升为上方视图切换不入此行；接龙为成语模块专属玩法，不在字母出现） */
@@ -641,6 +642,7 @@ Pages.parent = (el, arg, done) => {
         <div class="stat"><b>${st.learned.chengyu || 0}</b><span>已学接龙</span></div>
         <div class="stat"><b>${fmtMin}min</b><span>总学习时长</span></div>
       </div></div>
+      <button class="primary btn-soft rp-more" id="goReport">查看完整学习报告 →</button>
 
     <div class="parent-card"><h3>宠物养成数据</h3>
       <div class="stats">
@@ -670,6 +672,7 @@ Pages.parent = (el, arg, done) => {
     </div>`;
 
   el.querySelector('#pgBack').onclick = () => { TTS.stop(); location.hash = '#/home'; };
+  el.querySelector('#goReport').onclick = () => { UI.sfx.tap(); location.hash = '#/report'; };
   el.querySelectorAll('#timerBtns .timer-btn').forEach(b => b.onclick = () => {
     Store.state.timer = +b.dataset.min; Store.save();
     if (window.sessionSecReset) window.sessionSecReset();
@@ -713,6 +716,74 @@ Pages.parent = (el, arg, done) => {
       else UI.toast('存档码不正确哦');
     };
   };
+};
+
+/* ---------- ⑧ 学习报告（家长端只读统计：沿用家长门 · 不发奖 · 无弹层） ----------
+   聚合公式全部在 Store.reportData()（需求-学习报告.md §七）；本页只渲染结果。
+   模块课时分母由本页经 Learn.LESSONS 现算后传入（依赖方向：store.js 不得引用 learn.js）。 */
+Pages.report = (el) => {
+  if (!sessionStorage.getItem('parentOK')) { location.hash = '#/parent'; return; }   // 家长门：未验证先去家长中心
+  const MODULE_KEYS = ['letters', 'words', 'hanzi', 'pinyin', 'math', 'chengyu'];
+  const totals = {};
+  MODULE_KEYS.forEach(m => { totals[m] = Learn.LESSONS(m).length; });
+  const rpt = Store.reportData(totals);
+  const ov = rpt.overview;
+  /* 熟练度按类型：有记录才展示，按完成次数降序排列（只陈述事实，不做排名批评） */
+  const kinds = PRACTICE_DEFS
+    .map(p => Object.assign({}, p, rpt.kinds[p.kind] || { count: 0 }))
+    .filter(k => k.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const maxDay = Math.max(1, Math.max.apply(null, rpt.days.map(d => d.count)));
+  const hasMiss = rpt.days.some(d => !d.covered);
+  const noData = rpt.days.every(d => !d.covered);
+  const recent = Store.recordList().slice(0, 20);
+
+  el.innerHTML = `
+    <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
+      <div><h1>学习报告</h1><small>${Store.user || ''} · 数据仅保存在本机 · 只看成长，不打扰孩子</small></div></div>
+
+    <div class="parent-card"><h3>📈 学习总览（累计）</h3>
+      <div class="stats">
+        <div class="stat"><b>${ov.minutes}min</b><span>总学习时长</span></div>
+        <div class="stat"><b>${ov.lessons}</b><span>已完成课时</span></div>
+        <div class="stat"><b>${ov.lifetimePoints}</b><span>累计积分</span></div>
+        <div class="stat"><b>${ov.stars} ⭐</b><span>星星余额</span></div>
+      </div></div>
+
+    <div class="parent-card"><h3>📚 模块进度</h3>
+      <div class="rp-mods">${MODULE_KEYS.map(m => {
+        const md = rpt.modules[m] || { learned: 0, total: totals[m] };
+        const pct = md.total ? Math.min(100, Math.round(md.learned / md.total * 100)) : 0;
+        return `<div class="rp-mod"><span class="rp-mod-name">${LEARN_META[m].emoji} ${LEARN_META[m].title}</span>
+          <span class="bar rp-bar"><i style="width:${pct}%"></i></span>
+          <small class="rp-mod-n">${md.learned} / ${md.total}${md.total ? '' : ' · 待开放'}</small></div>`;
+      }).join('')}</div></div>
+
+    <div class="parent-card"><h3>🗓️ 近 14 天活跃</h3>
+      <div class="rp-days">${rpt.days.map(d => `
+        <div class="rp-day"><span class="rp-day-col ${d.covered ? '' : 'miss'}" style="height:${d.count ? Math.max(6, Math.round(d.count / maxDay * 72)) : 4}px"></span><small>${d.label}</small></div>`).join('')}</div>
+      <p class="t-hint">${noData ? '还没有练习记录，从今天开始积累吧～' : '按每天完成的练习次数统计' + (hasMiss ? ' · 更早的天数超出记录保存范围，如实留空' : '')}</p></div>
+
+    <div class="parent-card"><h3>⭐ 练习熟练度</h3>
+      ${kinds.length ? `<div class="rp-kind-list">${kinds.map(k => `
+        <div class="rp-kind"><b>${k.icon} ${k.label}</b><small>练过 ${k.count} 次 · 平均 ${k.avg} 星</small></div>`).join('')}</div>`
+      : '<p class="t-hint">还没做过练习，去学习乐园逛逛吧～</p>'}</div>
+
+    <div class="parent-card"><h3>🎡 闯关乐园</h3>
+      <div class="rp-quest">${rpt.tracks.map(t => `
+        <div class="rp-track"><b>${t.em} ${t.name}</b>${t.played
+          ? `<small>已解锁 ${t.unlockedStages} / ${t.stages} 阶 · 完美通关 ${t.perfect} 次${t.bestStars ? ' · 最高 ' + t.bestStars + ' 星' : ''}</small>
+             <span class="bar rp-bar"><i style="width:${t.levels ? Math.round(t.doneLevels / t.levels * 100) : 0}%"></i></span>
+             <small>已通 ${t.doneLevels} / ${t.levels} 关</small>`
+          : '<small>还没闯过关，去闯关乐园看看吧～</small>'}</div>`).join('')}</div></div>
+
+    <div class="parent-card"><h3>🕒 最近练习</h3>
+      ${recent.length ? recent.map(recRowHtml).join('')
+      : '<p class="t-hint">还没有练习记录，完成一次练习就会出现在这里～</p>'}</div>
+
+    <p class="study-sub" style="text-align:center">学习有奖励 · 只鼓励 · 不惩罚</p>`;
+
+  el.querySelector('#pgBack').onclick = () => { UI.sfx.tap(); location.hash = '#/parent'; };
 };
 
 /* ---------- 记录行公用：星级 + 练习名 + 积分 + 日期（评分 1-3 星，旧记录无分按 3） ---------- */
@@ -905,3 +976,94 @@ function applyMotion() {
   document.documentElement.classList.toggle('no-motion', !on);
   document.body.style.setProperty('--shadow', on ? '' : 'none');
 }
+
+/* ---------- ⑤ 闯关乐园（四轨共用引擎 · 动态解锁 · 积分跳阶） ----------
+   阶解锁：第 1 阶免费开放；其余需「上一阶全部小关完美通关」或已购跳阶。
+   小关解锁：本阶第 1 关随阶开放；其余需「上一小关完美通关」。练习可无限重复、不推进解锁。 */
+
+/* 阶序号取价表（1-based，第 1 阶不可购买；费用统一在 ECON，页面禁止硬编码） */
+function questStageCost(si) { return ECON.questSkipCost[si + 1] || 0; }
+function questStageUnlocked(track, si) {
+  if (si === 0) return true;
+  if (Store.questSkipped(track.key, si)) return true;
+  const prev = track.stages[si - 1].levels;
+  return prev.every(lv => Store.questLevel(track.key, lv.key).p >= 1);
+}
+function questLevelPerfect(track, lv) { return Store.questLevel(track.key, lv.key).p >= 1; }
+function questTrackPerfect(track) {
+  return track.stages.reduce((n, st) => n + st.levels.filter(lv => questLevelPerfect(track, lv)).length, 0);
+}
+
+Pages.quest = (el) => {
+  const tracks = questTracks();
+  el.innerHTML = `
+    <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
+      <div><h1>闯关乐园</h1><small>消灭式答题闯关 · 全对自动进入下一阶 · 练习不扣分</small></div></div>
+    <div class="learn-hero g-lavender"><h2>闯关乐园</h2><p>四条闯关轨道 · 每题消灭消灭消灭！答错了不扣分，多练几轮再来 · 最高阶完美通关随机奖励动物皮肤</p><div class="learn-hero-art">🎡</div></div>
+    <div class="section-head"><h2>选择闯关轨道</h2></div>
+    <div class="quest-tracks">${tracks.map(t => `
+      <button class="quest-track" data-k="${t.key}">
+        <span class="quest-track-em">${t.em}</span>
+        <span class="quest-track-main"><b>${t.name}</b><small>${t.sub}</small>
+        <small>已完美通关 ${questTrackPerfect(t)} / ${t.stages.reduce((n, st) => n + st.levels.length, 0)} 关</small></span>
+        <span class="quest-track-go">›</span>
+      </button>`).join('')}</div>
+    <p class="study-sub" style="text-align:center">答对消灭一题 · 全对解锁下一关 · 💡提示可用但用了就不算完美通关哦</p>`;
+  el.querySelector('#pgBack').onclick = () => { UI.sfx.tap(); location.hash = '#/home'; };
+  el.querySelectorAll('.quest-track').forEach(b => b.onclick = () => { UI.sfx.tap(); location.hash = '#/questtrack/' + b.dataset.k; });
+};
+
+Pages.questTrack = (el, key) => {
+  const track = questTrackOf(key);
+  if (!track) return location.hash = '#/quest';
+  function draw() {
+    el.innerHTML = `
+      <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
+        <div><h1>${track.em} ${track.name}</h1><small>${track.sub} · 已完美通关 ${questTrackPerfect(track)} / ${track.stages.reduce((n, st) => n + st.levels.length, 0)} 关</small></div></div>
+      <div class="learn-hero ${track.grad}"><h2>${track.name}</h2><p>一题不错、不用提示 = 完美通关 · 答错不扣分，练熟了再来</p><div class="learn-hero-art">${track.em}</div></div>
+      <div class="quest-levels" id="questLevels"></div>`;
+    el.querySelector('#pgBack').onclick = () => { UI.sfx.tap(); location.hash = '#/quest'; };
+    const host = el.querySelector('#questLevels');
+    track.stages.forEach((st, si) => {
+      const unlocked = questStageUnlocked(track, si);
+      const head = document.createElement('div');
+      head.className = 'section-head quest-stage-head';
+      head.innerHTML = `<h2>${si + 1}. ${st.name}${unlocked ? '' : ' 🔒'}</h2>` +
+        (unlocked ? '' : `<button class="pill-btn quest-skip" data-si="${si}">🔓 扣 ${questStageCost(si)} 积分解锁</button>`);
+      host.appendChild(head);
+      st.levels.forEach((lv, li) => {
+        const perfect = questLevelPerfect(track, lv);
+        const canPlay = unlocked && (li === 0 || questLevelPerfect(track, st.levels[li - 1]));
+        const state = Store.questLevel(track.key, lv.key);
+        const row = document.createElement('div');
+        row.className = 'lesson quest-level' + (canPlay ? '' : ' off');
+        row.innerHTML = `
+          <div class="lesson-icon">${perfect ? '✓' : canPlay ? (si + 1) + '-' + (li + 1) : '🔒'}</div>
+          <div class="lesson-main"><b>${lv.title}</b><small>${perfect ? '已完美通关 · 可无限复习'
+            : canPlay ? (state.streak >= 3 ? '连续答错？下一局会有提示帮你哦' : '已解锁 · 点击挑战')
+            : '先完美通过上一关吧'}</small></div>
+          <button class="lesson-go ${perfect ? 'done' : canPlay ? '' : 'lock'}" ${canPlay ? '' : 'disabled'}>${perfect ? '再练' : canPlay ? '开始' : '未解锁'}</button>`;
+        if (canPlay) row.querySelector('.lesson-go').onclick = () => { UI.sfx.pop(); Quest.launch(el, track.key, si, li, draw); };
+        host.appendChild(row);
+      });
+    });
+    host.querySelectorAll('.quest-skip').forEach(b => b.onclick = () => askSkip(+b.dataset.si));
+  }
+  /* 积分跳阶：只允许购买「下一个尚未解锁的阶」（UI 上仅出现在该阶头部），二次确认后经 Store 扣分 */
+  function askSkip(si) {
+    UI.sfx.tap();
+    const cost = questStageCost(si);
+    const st = track.stages[si];
+    const d = openSheet(`
+      <div class="sheet-head"><h3>扣积分解锁「${st.name}」？</h3><button class="close" data-x="hide">×</button></div>
+      <p class="study-sub">将消耗 <b>${cost}</b> 积分，一次解锁本阶全部 ${st.levels.length} 个关卡。上一阶随时可以回来复习。</p>
+      <p class="study-sub">当前积分：${Store.state.points} · 余额不足不会扣除</p>
+      <div class="btns"><button class="primary ghost" data-x="no">再想想</button><button class="primary" data-x="yes">确认解锁</button></div>`);
+    d.el.querySelector('[data-x="no"]').onclick = () => d.close();
+    d.el.querySelector('[data-x="yes"]').onclick = () => {
+      if (!Store.questSkipBuy(track.key, si, cost)) { UI.toast('积分还不够，去学习攒一攒吧～'); return; }
+      UI.sfx.pop(); UI.cheer(); d.close(); draw();
+    };
+  }
+  draw();
+};

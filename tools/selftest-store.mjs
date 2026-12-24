@@ -93,7 +93,7 @@ function main() {
 
   /* ⓪ 默认状态 */
   Store.use('kid1');
-  check('默认 v=2 且各计数为 0', Store.state.v === 2 && Store.state.points === 0 && Store.state.completed.length === 0);
+  check('默认 v=4 且各计数为 0', Store.state.v === 4 && Store.state.points === 0 && Store.state.completed.length === 0);
   check('默认含 progress 空对象', Store.state.progress && typeof Store.state.progress === 'object');
 
   /* ① 全模块：完成后 lessonDone 立即为真 */

@@ -723,3 +723,237 @@ const Learn = (() => {
 
   return { openStudy, startPractice, closeSheet, lessonDone, LESSONS, practicesOf };
 })();
+
+/* ============ 闯关乐园通用引擎（v4 新增，四轨共用一个状态机） ============
+   题面 + 3 选项消灭制：答对消灭进入下一题，答错轻晃 + 重读题面（零惩罚）。
+   动态解锁：完美通关（全对且未用提示）解锁下一关；练习通过不解锁但发练习奖。
+   防挫败兜底：同一小关连续 3 次练习未完美，后续每题自动消灭一个错误选项。
+   奖励：ECON.rewards.quest* 基础奖励 + questLoot 随机掉落（星星/食物/皮肤）+ 日上限。 */
+const Quest = (() => {
+  let cur = null;   // { host, onExit, trackDef, stageIdx, levelIdx, level, qs, qi, miss, hintUsed, assist, answered, awarding }
+
+  const rndI = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+  function launch(host, trackKey, stageIdx, levelIdx, onExit) {
+    const trackDef = questTrackOf(trackKey);
+    if (!trackDef || !trackDef.stages[stageIdx] || !trackDef.stages[stageIdx].levels[levelIdx]) return;
+    const level = trackDef.stages[stageIdx].levels[levelIdx];
+    const qs = level.round();
+    if (!qs.length) return;
+    TTS.stop();
+    cur = {
+      host, onExit, trackDef, stageIdx, levelIdx, level, qs,
+      qi: 0, miss: qs.map(() => 0), hintUsed: false,
+      assist: (Store.questLevel(trackDef.key, level.key).streak || 0) >= 3,
+      answered: false, awarding: false,
+    };
+    host.innerHTML = `
+      <div class="sub-top back-row"><button class="back" id="qstBack">‹</button>
+        <div><h1>${trackDef.em} ${level.title}</h1><small>${trackDef.name} · ${trackDef.stages[stageIdx].name} · 共 ${qs.length} 题</small></div></div>
+      <div class="study-card quest-board">
+        <div class="quest-top-row">
+          <span class="quiz-progress" id="qstDots"></span>
+          <button class="primary ghost quest-hint" id="qstHint">💡 提示</button>
+        </div>
+        <div id="qstStage"></div>
+      </div>`;
+    host.querySelector('#qstBack').onclick = () => { UI.sfx.tap(); TTS.stop(); exitToLevels(); };
+    host.querySelector('#qstHint').onclick = useHint;
+    renderQ();
+  }
+
+  function exitToLevels() {
+    const fn = cur && cur.onExit;
+    cur = null;
+    if (fn) fn();
+  }
+
+  function paintDots() {
+    const dots = cur.host.querySelector('#qstDots');
+    if (dots) dots.textContent = cur.qs.map((_, i) => i < cur.qi ? '★' : i === cur.qi ? '●' : '☆').join(' ');
+  }
+
+  function renderQ() {
+    const c = cur;
+    c.answered = false;
+    c.hintShown = false;
+    paintDots();
+    const q = c.qs[c.qi];
+    const stage = c.host.querySelector('#qstStage');
+    let opts = q.opts;
+    /* 防挫败兜底：连续 3 次练习未完美 → 每题开局先消灭一个错误选项 */
+    if (c.assist && opts.length > 2) {
+      const wrongIdx = opts.map((o, i) => o.ok ? -1 : i).filter(i => i >= 0);
+      if (wrongIdx.length > 1) opts = opts.filter((_, i) => i !== wrongIdx[Math.floor(Math.random() * wrongIdx.length)]);
+    }
+    stage.innerHTML = `
+      ${q.promptHtml}
+      <button class="play-row play-again" id="qstPlay"><span>🔊 再读一遍题</span><span class="rp">播放</span></button>
+      <div class="opts" id="qstOpts"></div>`;
+    const optsEl = stage.querySelector('#qstOpts');
+    opts.forEach(o => {
+      const b = document.createElement('button');
+      b.className = 'quiz-option' + (o.sub ? ' has-sub' : '');
+      b.innerHTML = `<span class="quiz-word-opt${String(o.html).length > 8 ? ' opt-text' : ''}">${o.html}</span>${o.sub ? `<small class="opt-py">${o.sub}</small>` : ''}`;
+      b.onclick = () => tapOpt(b, o);
+      if (o.speak) b.addEventListener('pointerdown', () => TTS.speak(o.speak));
+      optsEl.appendChild(b);
+    });
+    stage.querySelector('#qstPlay').onclick = () => { UI.sfx.pop(); TTS.speak(q.say); };
+    setTimeout(() => TTS.speak(q.say), 350);
+  }
+
+  function tapOpt(btn, o) {
+    const c = cur;
+    if (!c || c.answered || btn.classList.contains('correct')) return;
+    if (o.ok) {
+      c.answered = true;
+      btn.classList.add('correct');
+      UI.sfx.right();
+      UI.burst(36);
+      c.qi++;
+      setTimeout(() => {
+        if (!cur) return;
+        c.qi < c.qs.length ? renderQ() : finish();
+      }, 680);
+    } else {
+      c.miss[c.qi]++;
+      btn.classList.add('wrong');
+      UI.sfx.wrong();
+      UI.cheerNear();
+      setTimeout(() => btn.classList.remove('wrong'), 550);
+      /* 温和重读题面提示（代次令牌自动去重，不打断已开始的朗读） */
+      setTimeout(() => { if (cur && !c.answered) TTS.speak(c.qs[c.qi].say); }, 900);
+    }
+  }
+
+  function useHint() {
+    const c = cur;
+    if (!c || c.answered || c.hintShown) return;
+    c.hintShown = true;
+    c.hintUsed = true;
+    UI.sfx.pop();
+    /* 找到正确选项：按内容匹配（opts 与按钮同序渲染） */
+    const okBtns = [];
+    c.host.querySelectorAll('#qstOpts .quiz-option').forEach(b => {
+      const label = b.querySelector('.quiz-word-opt').textContent;
+      if (c.qs[c.qi].opts.some(o => o.ok && o.html === label)) okBtns.push(b);
+    });
+    if (!okBtns.length) return;
+    okBtns[0].classList.add('hint');
+    setTimeout(() => okBtns[0] && okBtns[0].classList.remove('hint'), 2000);
+    TTS.speak(c.qs[c.qi].say);
+  }
+
+  /* ---------- 一轮结束：登记进度 + 发奖 + 结算卡（in-page，不占 #sheet） ---------- */
+  function finish() {
+    const c = cur;
+    if (!c || c.awarding) return;
+    c.awarding = true;
+    const missSum = c.miss.reduce((a, b) => a + b, 0);
+    const perfect = missSum === 0 && !c.hintUsed;
+    const lvState = Store.questLevel(c.trackDef.key, c.level.key);
+    /* 星级：完美 3 星；答错 ≤ 1/3 题数 2 星；其余 1 星（星级同时是补差发奖依据，不再只是装饰） */
+    const stars = perfect ? 3 : missSum <= Math.ceil(c.qs.length / 3) ? 2 : 1;
+    /* 星级补差奖励：只有本轮星级超过历史最高（bs）才发累计差额；同星重练不发，永不倒扣。
+       日上限触顶：本轮不发奖也不升档，孩子隔天仍可凭进步补差（防刷分而非惩罚） */
+    const capHit = !Store.questDailyOk();
+    const lvBest = lvState.bs || 0;
+    const rewarded = !capHit && stars > lvBest;
+    const tiers = ECON.rewards[c.trackDef.rewardKey];
+    const cum = n => {
+      let p = 0, s = 0;
+      [[tiers.again, 1], [tiers.mid, 2], [tiers.first, 3]].forEach(([t, k]) => { if (n >= k) { p += t.p; s += t.s; } });
+      return { p, s };
+    };
+    const delta = { p: cum(stars).p - cum(lvBest).p, s: cum(stars).s - cum(lvBest).s };
+    let pts = rewarded ? Math.max(0, delta.p) : 0;
+    let starGain = rewarded ? Math.max(0, delta.s) : 0;
+    Store.questMark(c.trackDef.key, c.level.key, perfect, rewarded ? stars : 0);
+    if (rewarded) Store.questDailyInc();
+    const lootLines = [];
+    /* 随机掉落 + 皮肤资格：仅在「首次升到 3 星（完美）」这一轮结算，重练不再重复发放 */
+    const newPerfect = rewarded && stars === 3 && lvBest < 3;
+    if (newPerfect) {
+      const loot = ECON.questLoot;
+      if (Math.random() < loot.starChance) {
+        const n = rndI(loot.starRange[0], loot.starRange[1]);
+        Store.addStars(n);
+        lootLines.push(`⭐ 额外 +${n}`);
+      }
+      if (Math.random() < loot.foodChance) {
+        const pet = Store.state.pet;
+        const slot = rndI(0, 2);
+        const n = rndI(loot.foodRange[0], loot.foodRange[1]);
+        if (Store.foodCount(pet, slot) >= ECON.foodCap) {
+          Store.addPoints(loot.foodFallbackPoints);
+          lootLines.push(`🍖 已满 → 🟡 +${loot.foodFallbackPoints}`);
+        } else {
+          Store.addFood(pet, slot, n);
+          lootLines.push(`🍖 +${n} 份（宠物粮）`);
+        }
+      }
+    }
+    /* 最高阶首次完美通关：随机授予未拥有皮肤（全局一次性），集齐降级星星 */
+    let skinLine = '';
+    if (newPerfect && c.stageIdx === c.trackDef.stages.length - 1) {
+      const skinId = Store.questGrantSkin(Store.state.pet);
+      if (skinId) {
+        const cat = SKIN_CATALOG.find(x => x[0] === skinId);
+        skinLine = `<div class="quest-skin-line">🎁 惊喜奖励：${cat ? cat[1] : skinId} 皮肤已穿在小伙伴身上啦！</div>`;
+        UI.sfx.unlock();
+        TTS.speak({ text: '哇！获得了一套新皮肤，快去看看你的小伙伴吧！', lang: 'zh-CN' });
+      } else if (rewarded) {
+        Store.addStars(ECON.questLoot.skinFallbackStars);
+        lootLines.push(`🎁 皮肤集齐 → ⭐ +${ECON.questLoot.skinFallbackStars}`);
+      }
+    }
+    if (pts) Store.addPoints(pts);
+    if (starGain) Store.addStars(starGain);
+    Store.state.minutes++;
+    Store.save();
+    UI.sfx.star();
+    UI.burst(perfect ? 160 : 80);
+
+    /* 解锁提示：完美通关且存在未解锁的下一关 */
+    const hasNext = c.levelIdx + 1 < c.trackDef.stages[c.stageIdx].levels.length;
+    const nextLevel = hasNext ? c.trackDef.stages[c.stageIdx].levels[c.levelIdx + 1] : null;
+    const unlockedNext = perfect && nextLevel && Store.questLevel(c.trackDef.key, nextLevel.key).p === 0
+      && !Store.questSkipped(c.trackDef.key, c.stageIdx);
+    const unlockText = perfect && !hasNext && c.stageIdx + 1 < c.trackDef.stages.length
+      ? '<div class="quest-unlock">🎉 本阶全部完美通关，下一阶解锁啦！</div>'
+      : unlockedNext ? '<div class="quest-unlock">🔓 下一关解锁啦！</div>'
+      : perfect ? '' : '<div class="quest-unlock soft">差一点点！再挑战一次，全对就能解锁下一关哦</div>';
+
+    const host = c.host;
+    const starTxt = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    host.querySelector('#qstHint').disabled = true;
+    host.querySelector('#qstStage').innerHTML = `
+      <div class="quest-result">
+        <div class="quest-result-em">${perfect ? '🏆' : '🌈'}</div>
+        <h2>${perfect ? '完美通关！' : '挑战完成！'}</h2>
+        <p class="study-sub">${c.level.title} · ${c.qs.length} 题全答完啦${perfect ? '，一个都没错！' : ''}</p>
+        <div class="reward-line"><span class="r-star">${starTxt}</span>${pts ? `<span class="r-pts">🟡 +${pts}</span>` : ''}${starGain ? `<span class="r-star">⭐ +${starGain}</span>` : ''}</div>
+        ${!rewarded ? (capHit ? '<p class="t-hint">今天的闯关奖励已经领满啦，明天再来拿奖励哦～</p>' : '<p class="t-hint">这一关的奖励已经全部拿到啦，随时可以回来复习哦～</p>') : ''}
+        ${lootLines.length ? `<div class="quest-loot">${lootLines.map(l => `<span>${l}</span>`).join('')}</div>` : ''}
+        ${skinLine}
+        ${unlockText}
+        <div class="flow-btns">
+          ${perfect && nextLevel ? `<button class="primary" id="qstNext">➡️ 下一关</button>` : ''}
+          <button class="primary ${perfect ? 'ghost' : ''}" id="qstRetry">🔁 再玩一次</button>
+          <button class="primary ghost" id="qstBack2">📋 返回关卡</button>
+        </div>
+      </div>`;
+    host.querySelector('#qstBack2').onclick = () => { UI.sfx.tap(); exitToLevels(); };
+    host.querySelector('#qstRetry').onclick = () => { UI.sfx.tap(); launch(c.host, c.trackDef.key, c.stageIdx, c.levelIdx, c.onExit); };
+    const nx = host.querySelector('#qstNext');
+    if (nx) nx.onclick = () => { UI.sfx.tap(); launch(c.host, c.trackDef.key, c.stageIdx, c.levelIdx + 1, c.onExit); };
+    const say = perfect ? `完美通关！${pts ? '获得' + pts + '积分。' : ''}${skinLine ? '还有一份惊喜皮肤奖励！' : ''}`
+      : rewarded ? '挑战完成！比上次更棒了，奖励已补上。'
+      : '挑战完成，再练一次全对就能解锁下一关哦';
+    TTS.speak({ text: say, lang: 'zh-CN' });
+    setTimeout(() => UI.checkUnlockCelebration(), 1200);
+  }
+
+  return { launch };
+})();

@@ -1705,6 +1705,9 @@ const RULES = [
   ['英文单词首次通关', '⭐ +8 · 🟡 +12'],
   ['汉字 / 拼音 / 成语接龙首次通关', '🟡 +20'],
   ['数学口算首次通关', '🟡 +20'],
+  ['闯关乐园按星级发奖（累计）', '1 星 ⭐+2 🟡+3 · 2 星 ⭐+4 🟡+10 · 3 星完美 ⭐+8 🟡+20'],
+  ['闯关乐园星级提升补差额 · 同星重练不发', '奖励只发到历史最高星级为止'],
+  ['闯关乐园最高阶完美通关', '🎁 随机动物皮肤'],
   ['英文复习 / 答题 / 跟读', '⭐ +2 · 🟡 +3'],
   ['汉字 / 拼音 / 数学 / 成语复习', '🟡 +3'],
   ['解锁宠物', '累计积分 · 不扣除'],
@@ -1726,5 +1729,579 @@ const ECON = {
     pinyin:  { first: { p: 20, s: 0  }, again: { p: 3, s: 0 } },
     math:    { first: { p: 20, s: 0  }, again: { p: 3, s: 0 } },
     chengyu: { first: { p: 20, s: 0  }, again: { p: 3, s: 0 } },
+    /* 闯关乐园四轨：按星级补差发奖 —— again/mid/first 分别为升到 1/2/3 星时补发的差额；
+       累计奖励 1 星=🟡3⭐2 · 2 星=🟡10⭐4 · 3 星完美=🟡20⭐8（首通即完美恰好拿满 20/8）。
+       同星级重练不发奖，星级提升只补差额，永不倒扣 */
+    questPinyin:  { first: { p: 10, s: 4 }, mid: { p: 7, s: 2 }, again: { p: 3, s: 2 } },
+    questMath:    { first: { p: 10, s: 4 }, mid: { p: 7, s: 2 }, again: { p: 3, s: 2 } },
+    questEnglish: { first: { p: 10, s: 4 }, mid: { p: 7, s: 2 }, again: { p: 3, s: 2 } },
+    questPoem:    { first: { p: 10, s: 4 }, mid: { p: 7, s: 2 }, again: { p: 3, s: 2 } },
   },
+  /* ---------- 闯关乐园经济参数（页面禁止硬编码，统一从这里取） ---------- */
+  questDailyCap: 12,      // 每日闯关发奖轮次上限（超出可玩但无货币奖励，跨天归零）
+  questLoot: {
+    starChance: 0.35,     // 额外掉星星概率
+    starRange: [1, 3],    // 星星数量区间
+    foodChance: 0.25,     // 掉宠物食物概率（当前宠物随机槽位，foodCap 满时降级积分补偿）
+    foodRange: [1, 2],
+    foodFallbackPoints: 2, // 食物已满时的积分补偿
+    skinFallbackStars: 20, // 皮肤集齐后的星星补偿
+  },
+  /* 积分跳阶解锁定价（按阶序号取价，四轨共用；第 1 阶免费不可购买，禁止跳阶购买） */
+  questSkipCost: { 2: 30, 3: 60, 4: 100, 5: 160 },
 };
+
+/* ============================================================
+   闯关乐园（v4 新增）：内容库 + 四轨出题纯函数
+   短句库 / 古诗词库为唯一两处新建内容；其余全部复用现有词库。
+   出题函数只依赖本文件数据与 Math.random，不依赖其他模块。
+   ============================================================ */
+
+/* ---------- 短句库（拼音轨第 5 阶）：[句子, 整句拼音, emoji 可选] ----------
+   拼音逐字标注含声调，轻声不标调（与汉字词库「rì zi」约定一致），全部由已学常用字组成 */
+const QUEST_SENTENCES = [
+  ['小猫爱吃鱼', 'xiǎo māo ài chī yú', '🐱'],
+  ['我喜欢小狗', 'wǒ xǐ huan xiǎo gǒu', '🐶'],
+  ['太阳升起来了', 'tài yáng shēng qǐ lái le', '🌞'],
+  ['天上有白云', 'tiān shàng yǒu bái yún', '☁️'],
+  ['妈妈在喝水', 'mā ma zài hē shuǐ', '👩'],
+  ['我爱吃西瓜', 'wǒ ài chī xī guā', '🍉'],
+  ['月亮挂天上', 'yuè liang guà tiān shàng', '🌙'],
+  ['小鸟在天上飞', 'xiǎo niǎo zài tiān shàng fēi', '🐦'],
+  ['我们去公园', 'wǒ men qù gōng yuán', '🌳'],
+  ['爷爷在浇花', 'yé ye zài jiāo huā', '👴'],
+  ['红色的大苹果', 'hóng sè de dà píng guǒ', '🍎'],
+  ['弟弟在画画', 'dì di zài huà huà', '👦'],
+  ['大山真高啊', 'dà shān zhēn gāo a', '⛰️'],
+  ['春天花开啦', 'chūn tiān huā kāi la', '🌸'],
+  ['雨后彩虹真美', 'yǔ hòu cǎi hóng zhēn měi', '🌈'],
+  ['我会自己穿衣服', 'wǒ huì zì jǐ chuān yī fu', '👕'],
+  ['小鱼在水里游', 'xiǎo yú zài shuǐ lǐ yóu', '🐟'],
+  ['今天天气真好', 'jīn tiān tiān qì zhēn hǎo', '☀️'],
+  ['妹妹爱唱歌', 'mèi mei ài chàng gē', '🎤'],
+  ['大熊猫吃竹子', 'dà xióng māo chī zhú zi', '🐼'],
+  ['我爱我的家', 'wǒ ài wǒ de jiā', '🏠'],
+  ['星星亮晶晶', 'xīng xing liàng jīng jīng', '⭐'],
+  ['老师夸我真棒', 'lǎo shī kuā wǒ zhēn bàng', '👩‍🏫'],
+  ['飞机飞得高', 'fēi jī fēi de gāo', '✈️'],
+  /* 礼貌好习惯 */
+  ['见到老师问声好', 'jiàn dào lǎo shī wèn shēng hǎo', '🙋'],
+  ['排队时不推不挤', 'pái duì shí bù tuī bù jǐ', '🧍'],
+  ['饭前便后要洗手', 'fàn qián biàn hòu yào xǐ shǒu', '🧼'],
+  ['早睡早起身体好', 'zǎo shuì zǎo qǐ shēn tǐ hǎo', '⏰'],
+  ['自己的事情自己做', 'zì jǐ de shì qing zì jǐ zuò', '🎒'],
+  ['玩具玩完要收好', 'wán jù wán wán yào shōu hǎo', '🧸'],
+  ['花儿好看我不摘', 'huā ér hǎo kàn wǒ bù zhāi', '🌸'],
+  ['小草也有生命', 'xiǎo cǎo yě yǒu shēng mìng', '🌿'],
+  ['过马路要走斑马线', 'guò mǎ lù yào zǒu bān mǎ xiàn', '🚦'],
+  ['红灯停绿灯行', 'hóng dēng tíng lǜ dēng xíng', '🚥'],
+  ['帮助别人很快乐', 'bāng zhù bié rén hěn kuài lè', '💗'],
+  ['感谢你帮了我', 'gǎn xiè nǐ bāng le wǒ', '🤝'],
+  /* 谚语俗语 */
+  ['一年之计在于春', 'yī nián zhī jì zài yú chūn', '🌱'],
+  ['一寸光阴一寸金', 'yī cùn guāng yīn yī cùn jīn', '⏳'],
+  ['种瓜得瓜种豆得豆', 'zhòng guā dé guā zhòng dòu dé dòu', '🫘'],
+  ['众人拾柴火焰高', 'zhòng rén shí chái huǒ yàn gāo', '🔥'],
+  ['朝霞不出门', 'zhāo xiá bù chū mén', '🌅'],
+  ['晚霞行千里', 'wǎn xiá xíng qiān lǐ', '🌇'],
+  ['清明前后种瓜点豆', 'qīng míng qián hòu zhòng guā diǎn dòu', '🌾'],
+  ['瑞雪兆丰年', 'ruì xuě zhào fēng nián', '❄️'],
+  ['燕子低飞要下雨', 'yàn zi dī fēi yào xià yǔ', '🌧️'],
+  ['蚂蚁搬家要下雨', 'mǎ yǐ bān jiā yào xià yǔ', '🐜'],
+  ['一场秋雨一场寒', 'yī chǎng qiū yǔ yī chǎng hán', '🍂'],
+  ['千里之行始于足下', 'qiān lǐ zhī xíng shǐ yú zú xià', '🐾'],
+  /* 古诗名句（一二年级必背，未与古诗词轨整诗重复） */
+  ['离离原上草', 'lí lí yuán shàng cǎo', '🌾'],
+  ['一岁一枯荣', 'yī suì yī kū róng', '🍃'],
+  ['野火烧不尽', 'yě huǒ shāo bù jìn', '🔥'],
+  ['春风吹又生', 'chūn fēng chuī yòu shēng', '🌱'],
+  ['墙角数枝梅', 'qiáng jiǎo shù zhī méi', '🌸'],
+  ['凌寒独自开', 'líng hán dú zì kāi', '❄️'],
+  ['儿童散学归来早', 'ér tóng sàn xué guī lái zǎo', '🪁'],
+  ['忙趁东风放纸鸢', 'máng chèn dōng fēng fàng zhǐ yuān', '🪁'],
+  ['好雨知时节', 'hǎo yǔ zhī shí jié', '🌧️'],
+  ['当春乃发生', 'dāng chūn nǎi fā shēng', '🌦️'],
+  ['随风潜入夜', 'suí fēng qián rù yè', '🌃'],
+  ['润物细无声', 'rùn wù xì wú shēng', '💧'],
+  /* 四季自然 */
+  ['春天小草发芽了', 'chūn tiān xiǎo cǎo fā yá le', '🌱'],
+  ['夏天荷花开了', 'xià tiān hé huā kāi le', '🪷'],
+  ['秋天枫叶红了', 'qiū tiān fēng yè hóng le', '🍁'],
+  ['冬天雪花飘飘', 'dōng tiān xuě huā piāo piāo', '❄️'],
+  ['春雨沙沙地下', 'chūn yǔ shā shā de xià', '☔'],
+  ['大雁往南飞', 'dà yàn wǎng nán fēi', '🦆'],
+  ['树上结满了果子', 'shù shàng jiē mǎn le guǒ zi', '🍎'],
+  ['田里稻谷黄了', 'tián lǐ dào gǔ huáng le', '🌾'],
+  ['春天花儿都开了', 'chūn tiān huā ér dōu kāi le', '🌷'],
+  ['秋天是丰收的季节', 'qiū tiān shì fēng shōu de jì jié', '🍇'],
+  ['冬天堆雪人真开心', 'dōng tiān duī xuě rén zhēn kāi xīn', '⛄'],
+  ['夏天知了在树上叫', 'xià tiān zhī liǎo zài shù shàng jiào', '🦗'],
+  /* 数字与常识 */
+  ['一年有四个季节', 'yī nián yǒu sì gè jì jié', '📅'],
+  ['一个星期有七天', 'yī gè xīng qī yǒu qī tiān', '7️⃣'],
+  ['一只手有五根手指', 'yī zhī shǒu yǒu wǔ gēn shǒu zhǐ', '🖐️'],
+  ['十个一百是一千', 'shí gè yī bǎi shì yī qiān', '💯'],
+  ['早上太阳从东边升起', 'zǎo shang tài yáng cóng dōng biān shēng qǐ', '🌅'],
+  ['晚上太阳从西边落下', 'wǎn shang tài yáng cóng xī biān luò xià', '🌆'],
+  ['彩虹有七种颜色', 'cǎi hóng yǒu qī zhǒng yán sè', '🌈'],
+  ['一年十二个月', 'yī nián shí èr gè yuè', '🗓️'],
+  ['身体要多多运动', 'shēn tǐ yào duō duō yùn dòng', '🏃'],
+  ['多喝水身体好', 'duō hē shuǐ shēn tǐ hǎo', '🥛'],
+  ['天冷了要加衣服', 'tiān lěng le yào jiā yī fu', '🧥'],
+  ['晚上要早点睡觉', 'wǎn shang yào zǎo diǎn shuì jiào', '🌙'],
+];
+
+/* ---------- 古诗词库（古诗词轨）：小学一年级必背 ----------
+   { st: 阶别 0-2, t: 诗名, a: 作者, em: 主题 emoji, lines: [[诗句, 拼音] × N] }
+   诗句按逗号/句号拆为半句；拼音逐字校对；干扰句跨诗整句随机取（出题函数保证） */
+const QUEST_POEMS = [
+  /* 阶 0：启蒙短诗（最短最易） */
+  { st: 0, t: '咏鹅', a: '唐·骆宾王', em: '🦢', lines: [
+    ['鹅，鹅，鹅，', 'é é é'],
+    ['曲项向天歌。', 'qū xiàng xiàng tiān gē'],
+    ['白毛浮绿水，', 'bái máo fú lǜ shuǐ'],
+    ['红掌拨清波。', 'hóng zhǎng bō qīng bō'] ] },
+  { st: 0, t: '悯农（其二）', a: '唐·李绅', em: '🌾', lines: [
+    ['锄禾日当午，', 'chú hé rì dāng wǔ'],
+    ['汗滴禾下土。', 'hàn dī hé xià tǔ'],
+    ['谁知盘中餐，', 'shuí zhī pán zhōng cān'],
+    ['粒粒皆辛苦。', 'lì lì jiē xīn kǔ'] ] },
+  { st: 0, t: '画', a: '唐·王维', em: '🖼️', lines: [
+    ['远看山有色，', 'yuǎn kàn shān yǒu sè'],
+    ['近听水无声。', 'jìn tīng shuǐ wú shēng'],
+    ['春去花还在，', 'chūn qù huā hái zài'],
+    ['人来鸟不惊。', 'rén lái niǎo bù jīng'] ] },
+  { st: 0, t: '古朗月行（节选）', a: '唐·李白', em: '🌕', lines: [
+    ['小时不识月，', 'xiǎo shí bù shí yuè'],
+    ['呼作白玉盘。', 'hū zuò bái yù pán'],
+    ['又疑瑶台镜，', 'yòu yí yáo tái jìng'],
+    ['飞在青云端。', 'fēi zài qīng yún duān'] ] },
+  { st: 0, t: '风', a: '唐·李峤', em: '🍃', lines: [
+    ['解落三秋叶，', 'jiě luò sān qiū yè'],
+    ['能开二月花。', 'néng kāi èr yuè huā'],
+    ['过江千尺浪，', 'guò jiāng qiān chǐ làng'],
+    ['入竹万竿斜。', 'rù zhú wàn gān xié'] ] },
+  { st: 0, t: '山村咏怀', a: '宋·邵雍', em: '⛰️', lines: [
+    ['一去二三里，', 'yī qù èr sān lǐ'],
+    ['烟村四五家。', 'yān cūn sì wǔ jiā'],
+    ['亭台六七座，', 'tíng tái liù qī zuò'],
+    ['八九十枝花。', 'bā jiǔ shí zhī huā'] ] },
+  /* 阶 1：五言绝句 */
+  { st: 1, t: '静夜思', a: '唐·李白', em: '🌙', lines: [
+    ['床前明月光，', 'chuáng qián míng yuè guāng'],
+    ['疑是地上霜。', 'yí shì dì shàng shuāng'],
+    ['举头望明月，', 'jǔ tóu wàng míng yuè'],
+    ['低头思故乡。', 'dī tóu sī gù xiāng'] ] },
+  { st: 1, t: '春晓', a: '唐·孟浩然', em: '🌸', lines: [
+    ['春眠不觉晓，', 'chūn mián bù jué xiǎo'],
+    ['处处闻啼鸟。', 'chù chù wén tí niǎo'],
+    ['夜来风雨声，', 'yè lái fēng yǔ shēng'],
+    ['花落知多少。', 'huā luò zhī duō shǎo'] ] },
+  { st: 1, t: '池上', a: '唐·白居易', em: '🪷', lines: [
+    ['小娃撑小艇，', 'xiǎo wá chēng xiǎo tǐng'],
+    ['偷采白莲回。', 'tōu cǎi bái lián huí'],
+    ['不解藏踪迹，', 'bù jiě cáng zōng jì'],
+    ['浮萍一道开。', 'fú píng yī dào kāi'] ] },
+  { st: 1, t: '寻隐者不遇', a: '唐·贾岛', em: '🌲', lines: [
+    ['松下问童子，', 'sōng xià wèn tóng zǐ'],
+    ['言师采药去。', 'yán shī cǎi yào qù'],
+    ['只在此山中，', 'zhǐ zài cǐ shān zhōng'],
+    ['云深不知处。', 'yún shēn bù zhī chù'] ] },
+  { st: 1, t: '登鹳雀楼', a: '唐·王之涣', em: '🪜', lines: [
+    ['白日依山尽，', 'bái rì yī shān jìn'],
+    ['黄河入海流。', 'huáng hé rù hǎi liú'],
+    ['欲穷千里目，', 'yù qióng qiān lǐ mù'],
+    ['更上一层楼。', 'gèng shàng yī céng lóu'] ] },
+  { st: 1, t: '江雪', a: '唐·柳宗元', em: '🎣', lines: [
+    ['千山鸟飞绝，', 'qiān shān niǎo fēi jué'],
+    ['万径人踪灭。', 'wàn jìng rén zōng miè'],
+    ['孤舟蓑笠翁，', 'gū zhōu suō lì wēng'],
+    ['独钓寒江雪。', 'dú diào hán jiāng xuě'] ] },
+  /* 阶 2：七言绝句（进阶篇） */
+  { st: 2, t: '望庐山瀑布', a: '唐·李白', em: '🏔️', lines: [
+    ['日照香炉生紫烟，', 'rì zhào xiāng lú shēng zǐ yān'],
+    ['遥看瀑布挂前川。', 'yáo kàn pù bù guà qián chuān'],
+    ['飞流直下三千尺，', 'fēi liú zhí xià sān qiān chǐ'],
+    ['疑是银河落九天。', 'yí shì yín hé luò jiǔ tiān'] ] },
+  { st: 2, t: '咏柳', a: '唐·贺知章', em: '🌳', lines: [
+    ['碧玉妆成一树高，', 'bì yù zhuāng chéng yī shù gāo'],
+    ['万条垂下绿丝绦。', 'wàn tiáo chuí xià lǜ sī tāo'],
+    ['不知细叶谁裁出，', 'bù zhī xì yè shuí cái chū'],
+    ['二月春风似剪刀。', 'èr yuè chūn fēng sì jiǎn dāo'] ] },
+  { st: 2, t: '绝句', a: '唐·杜甫', em: '🐦', lines: [
+    ['两个黄鹂鸣翠柳，', 'liǎng gè huáng lí míng cuì liǔ'],
+    ['一行白鹭上青天。', 'yī háng bái lù shàng qīng tiān'],
+    ['窗含西岭千秋雪，', 'chuāng hán xī lǐng qiān qiū xuě'],
+    ['门泊东吴万里船。', 'mén bó dōng wú wàn lǐ chuán'] ] },
+  { st: 2, t: '赠汪伦', a: '唐·李白', em: '🚣', lines: [
+    ['李白乘舟将欲行，', 'lǐ bái chéng zhōu jiāng yù xíng'],
+    ['忽闻岸上踏歌声。', 'hū wén àn shàng tà gē shēng'],
+    ['桃花潭水深千尺，', 'táo huā tán shuǐ shēn qiān chǐ'],
+    ['不及汪伦送我情。', 'bù jí wāng lún sòng wǒ qíng'] ] },
+  { st: 2, t: '山行', a: '唐·杜牧', em: '🍁', lines: [
+    ['远上寒山石径斜，', 'yuǎn shàng hán shān shí jìng xié'],
+    ['白云生处有人家。', 'bái yún shēng chù yǒu rén jiā'],
+    ['停车坐爱枫林晚，', 'tíng chē zuò ài fēng lín wǎn'],
+    ['霜叶红于二月花。', 'shuāng yè hóng yú èr yuè huā'] ] },
+  { st: 2, t: '早发白帝城', a: '唐·李白', em: '🛶', lines: [
+    ['朝辞白帝彩云间，', 'zhāo cí bái dì cǎi yún jiān'],
+    ['千里江陵一日还。', 'qiān lǐ jiāng líng yī rì huán'],
+    ['两岸猿声啼不住，', 'liǎng àn yuán shēng tí bú zhù'],
+    ['轻舟已过万重山。', 'qīng zhōu yǐ guò wàn chóng shān'] ] },
+];
+
+/* ---------- 闯关出题公用工具 ---------- */
+/* 去声调比较（同音不同调不得并存于同一题选项） */
+const questPyBase = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+/* 通用出题结构：{ promptHtml 题面, say 题面朗读, opts: [{ html 选项主体, sub 选项小字, speak 选项朗读, ok 是否正确 }] } */
+function questOpt(html, ok, extra) { return Object.assign({ html, ok: !!ok }, extra || {}); }
+/* 从候选池挑 n 个干扰项：先按「同音不同调/重复」过滤，再按优先级排序（scoreFn 越小越优先），不足时放宽为随机 */
+function questDistract(pool, target, n, keyOf, scoreFn) {
+  const cands = pool.filter(x => x !== target && questPyBase(keyOf(x)) !== questPyBase(keyOf(target)));
+  const scored = shuffleArr(cands);
+  if (scoreFn) scored.sort((a, b) => (scoreFn(a) || 99) - (scoreFn(b) || 99));
+  const out = [];
+  for (const c of scored) {
+    if (out.length >= n) break;
+    if (out.every(o => questPyBase(keyOf(o)) !== questPyBase(keyOf(c)))) out.push(c);
+  }
+  return out;
+}
+const questSay = (text, rate) => [{ text, lang: 'zh-CN', rate: rate || 0.85 }];
+const questSayEn = text => [{ text, lang: 'en-US' }];
+
+/* ---------- 拼音轨 ---------- */
+function questPyPool() {
+  const pool = [];
+  PINYIN_GROUPS.forEach((g, gi) => g.items.forEach((p, ii) => pool.push({ gi, ii, py: p[0], ch: p[1], w: p[2], em: p[3] })));
+  return pool;
+}
+function questPyScore(t) { return x => (x.gi === t.gi ? 0 : String(x.py)[0] === String(t.py)[0] ? 1 : 2); }
+function questPyRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const dis = questDistract(pool, t, 2, x => x.py, questPyScore(t));
+    if (Math.random() < 0.5) {
+      /* 听音选拼音：TTS 读读音字（音→词巩固），选出对应拼音 */
+      return {
+        promptHtml: `<div class="quiz-prompt">👂 听一听，是哪个拼音？</div>`,
+        say: [{ text: t.ch, lang: 'zh-CN', rate: 0.7, pitch: 1 }, { text: `${t.ch}，${t.w}`, lang: 'zh-CN', rate: 0.8, pitch: 1 }],
+        opts: shuffleArr([questOpt(t.py, true, { sub: t.ch }), ...dis.map(d => questOpt(d.py, false, { sub: d.ch }))]),
+      };
+    }
+    /* 看拼音选读音字：大拼音 + 例词 emoji，选对应代表字 */
+    return {
+      promptHtml: `<div class="quest-prompt-py"><span class="dup">${t.py}</span>${t.em || ''}</div>`,
+      say: [{ text: t.ch, lang: 'zh-CN', rate: 0.7, pitch: 1 }, { text: `${t.ch}，${t.w}`, lang: 'zh-CN', rate: 0.8, pitch: 1 }],
+      opts: shuffleArr([questOpt(t.ch, true), ...dis.map(d => questOpt(d.ch, false))]),
+    };
+  });
+}
+function questHanziPool(giFrom, giTo) {
+  const pool = [];
+  HANZI_GROUPS.slice(giFrom, giTo).forEach((g, gi) => g.items.forEach((h, ii) => pool.push({ h: h[0], py: h[1], w: h[2][0][0], wpy: h[2][0][1], em: h[3] || '', g: giFrom + gi })));
+  return pool;
+}
+function questPyOfCharPoolRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const dis = questDistract(pool, t, 2, x => x.py, x => (x.g === t.g ? 0 : 1));
+    if (Math.random() < 0.5) {
+      return {
+        promptHtml: `<div class="quiz-picture">${t.h}</div><div class="quiz-label">${t.em}</div>`,
+        say: questSay(t.h, 0.75),
+        opts: shuffleArr([questOpt(t.py, true), ...dis.map(d => questOpt(d.py, false))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quest-prompt-py"><span class="quest-py">${t.py}</span></div><div class="quiz-label">想一想，这个拼音对应的字是哪个？</div>`,
+      say: questSay('想一想，这个拼音对应的字是哪个？'),
+      opts: shuffleArr([questOpt(t.h, true, { speak: questSay(t.h, 0.75) }), ...dis.map(d => questOpt(d.h, false, { speak: questSay(d.h, 0.75) }))]),
+    };
+  });
+}
+function questWordPool(giFrom, giTo) {
+  const pool = [];
+  HANZI_GROUPS.slice(giFrom, giTo).forEach(g => g.items.forEach(h => h[2].forEach(w => pool.push({ w: w[0], py: w[1] }))));
+  return pool;
+}
+function questWordRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const dis = questDistract(pool, t, 2, x => x.py);
+    if (Math.random() < 0.5) {
+      return {
+        promptHtml: `<div class="quiz-picture quest-word">${t.w}</div>`,
+        say: questSay(t.w),
+        opts: shuffleArr([questOpt(t.py, true), ...dis.map(d => questOpt(d.py, false))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quest-prompt-py"><span class="quest-py">${t.py}</span></div><div class="quiz-label">想一想，这个拼音是哪个词？</div>`,
+      say: questSay('想一想，这个拼音是哪个词？'),
+      opts: shuffleArr([questOpt(t.w, true, { speak: questSay(t.w) }), ...dis.map(d => questOpt(d.w, false, { speak: questSay(d.w) }))]),
+    };
+  });
+}
+function questChengyuPool(giFrom, giTo) {
+  return questChengyuPoolByChars(CHENGYU_GROUPS.slice(giFrom, giTo).flatMap(g => g.chars));
+}
+/* 按龙头字列表取成语池（跨组精确切分用，如每关 2 个龙头）；池内按成语去重 */
+function questChengyuPoolByChars(chars) {
+  const pool = [];
+  chars.forEach(ch => (CHENGYU_CHAINS[ch] || []).forEach(x => {
+    if (pool.every(y => y.cy !== x[0])) pool.push({ cy: x[0], py: x[1] });
+  }));
+  return pool;
+}
+function questCyRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const dis = questDistract(pool, t, 2, x => x.py);
+    if (Math.random() < 0.5) {
+      return {
+        promptHtml: `<div class="quiz-picture quest-word">${t.cy}</div>`,
+        say: questSay(t.cy),
+        opts: shuffleArr([questOpt(t.py, true), ...dis.map(d => questOpt(d.py, false))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quest-prompt-py"><span class="quest-py">${t.py}</span></div><div class="quiz-label">想一想，这是哪个成语？</div>`,
+      say: questSay('想一想，这是哪个成语？'),
+      opts: shuffleArr([questOpt(t.cy, true, { speak: questSay(t.cy) }), ...dis.map(d => questOpt(d.cy, false, { speak: questSay(d.cy) }))]),
+    };
+  });
+}
+function questSentenceRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const dis = questDistract(pool, t, 2, x => x.py);
+    if (Math.random() < 0.5) {
+      return {
+        promptHtml: `<div class="quiz-picture quest-word">${t.em || '📝'}<br>${t.s}</div>`,
+        say: questSay(t.s, 0.8),
+        opts: shuffleArr([questOpt(t.py, true), ...dis.map(d => questOpt(d.py, false))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quest-prompt-py"><span class="quest-py quest-py-long">${t.py}</span></div><div class="quiz-label">想一想，这句话怎么说？</div>`,
+      say: questSay('想一想，这个拼音是哪一句话？'),
+      opts: shuffleArr([questOpt(t.s, true, { speak: questSay(t.s, 0.8) }), ...dis.map(d => questOpt(d.s, false, { speak: questSay(d.s, 0.8) }))]),
+    };
+  });
+}
+
+/* ---------- 数学轨 ---------- */
+function questCountRound(from, to, size) {
+  const pool = MATH_NUMBERS.slice(from, to).map((a, i) => ({ a, i: from + i }));
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const n = +t.a[0];
+    const near = [n + 1, n - 1, n + 2, n - 2].filter(v => v >= 1 && v <= 10);
+    const dis = [];
+    for (const c of shuffleArr(near)) if (dis.length < 2 && dis.every(d => d !== c)) dis.push(c);
+    if (Math.random() < 0.6) {
+      return {
+        promptHtml: `<div class="quiz-prompt">数一数，有几个 ${t.a[3]} ？</div><div class="quiz-picture math-count">${countEm(t.a[3], n)}</div>`,
+        say: questSay(`数一数，这里有几个${t.a[3]}？`),
+        opts: shuffleArr([questOpt(String(n), true), ...dis.map(d => questOpt(String(d), false))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quiz-prompt">哪个图的数量是</div><div class="quest-prompt-py"><span class="quest-py">${n}</span></div>`,
+      say: questSay(`哪个图里的数量是${cnNum(n)}？`),
+      opts: shuffleArr([questOpt(countEm(t.a[3], n), true, { speak: questSay(cnNum(n)) }), ...dis.map(d => questOpt(countEm(t.a[3], d), false, { speak: questSay(cnNum(d)) }))]),
+    };
+  });
+}
+function questCalcRound(gens, size) {
+  const qs = [];
+  for (let i = 0; i < size; i++) qs.push(gens[Math.floor(Math.random() * gens.length)]());
+  return qs.map(q => ({
+    promptHtml: `<div class="quiz-prompt">算一算</div><div class="quiz-picture math">${q.visual}</div>`,
+    say: [{ text: `${q.say}，等于几？`, lang: 'zh-CN' }],
+    opts: q.opts.map(v => questOpt(String(v), v === q.answer)),
+  }));
+}
+function questMultRound(rowFrom, rowTo, size) {
+  const pool = [];
+  MULT_FACTS.slice(rowFrom, rowTo).forEach(row => row.items.forEach(f => pool.push(f)));
+  return shuffleArr(pool).slice(0, size).map(t => {
+    if (Math.random() < 0.6) {
+      const q = quizOf(t.a, '×', t.b, t.r);
+      return {
+        promptHtml: `<div class="quiz-prompt">算一算</div><div class="quiz-picture math">${q.visual}</div>`,
+        say: [{ text: `${q.say}，等于几？`, lang: 'zh-CN' }],
+        opts: q.opts.map(v => questOpt(String(v), v === q.answer)),
+      };
+    }
+    /* 口诀填空：三五（　） */
+    const dis = questDistract(pool, t, 2, x => cnNum(x.r)).map(x => x.r);
+    return {
+      promptHtml: `<div class="quiz-prompt">口诀填空</div><div class="quest-prompt-py"><span class="quest-py">${t.kn.slice(0, 2)}（　）</span></div>`,
+      say: questSay(`${t.kn.slice(0, 2)}，等于多少？`),
+      opts: shuffleArr([questOpt(cnNum(t.r), true, { speak: questSay(t.kn) }), ...dis.map(d => questOpt(cnNum(d), false, { speak: questSay(cnNum(d)) }))]),
+    };
+  });
+}
+
+/* ---------- 英语轨 ---------- */
+function questLetterRound(from, to, size) {
+  const pool = LETTERS.slice(from, to);
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const canPic = t.words[0][0][0].toUpperCase() === t.L;   // X 的例词不以 X 开头，退回听音选字母
+    const idx = LETTERS.indexOf(t);
+    const near = shuffleArr([idx - 1, idx + 1, idx - 2, idx + 2].filter(i => i >= 0 && i < 26 && i !== idx))
+      .map(i => LETTERS[i]);
+    if (canPic && Math.random() < 0.5) {
+      const dis = shuffleArr(near).slice(0, 2);
+      return {
+        promptHtml: `<div class="quiz-picture"><span class="dup">${t.L}</span>${t.L}</div>`,
+        say: [{ text: t.L, lang: 'en-US' }, { text: t.words[0][0], lang: 'en-US' }, { text: t.words[0][1], lang: 'zh-CN' }],
+        opts: shuffleArr([questOpt(t.words[0][2], true, { speak: questSayEn(t.words[0][0]) }), ...dis.map(d => questOpt(d.words[0][2], false, { speak: questSayEn(d.words[0][0]) }))]),
+      };
+    }
+    const dis = questDistract(near, t, 2, x => x.L).length === 2
+      ? questDistract(near, t, 2, x => x.L)
+      : questDistract(LETTERS.filter(x => x !== t), t, 2, x => x.L);
+    return {
+      promptHtml: `<div class="quiz-prompt">👂 听一听，是哪个字母？</div>`,
+      say: [{ text: t.L, lang: 'en-US' }],
+      opts: shuffleArr([questOpt(t.L, true), ...dis.map(d => questOpt(d.L, false))]),
+    };
+  });
+}
+function questWordThemes(from, to) {
+  const pool = [];
+  WORD_THEMES.slice(from, to).forEach(t => t.words.forEach(w => pool.push({ en: w[0], zh: w[1], em: w[2], theme: t.name })));
+  return pool;
+}
+function questEnWordRound(pool, size) {
+  return shuffleArr(pool).slice(0, size).map(t => {
+    const kind = Math.random();
+    /* 干扰项按「实际显示内容」去重：显示英文按 en、显示 emoji 按 em，避免两个不同词共用同一图 */
+    const dis = questDistract(pool, t, 2, kind < 0.4 ? x => x.en : x => x.em);
+    if (kind < 0.4) {
+      return {
+        promptHtml: `<div class="quiz-picture">${t.em}</div><div class="quiz-label">它的英文名字是？</div>`,
+        say: questSay('看一看，选出它的英文名字'),
+        opts: shuffleArr([questOpt(t.en, true, { speak: questSayEn(t.en) }), ...dis.map(d => questOpt(d.en, false, { speak: questSayEn(d.en) }))]),
+      };
+    }
+    if (kind < 0.7) {
+      return {
+        promptHtml: `<div class="quest-prompt-py"><span class="quest-py quest-py-en">${t.en}</span></div>`,
+        say: questSayEn(t.en),
+        opts: shuffleArr([questOpt(t.em, true, { speak: questSayEn(t.en) }), ...dis.map(d => questOpt(d.em, false, { speak: questSayEn(d.en) }))]),
+      };
+    }
+    return {
+      promptHtml: `<div class="quiz-prompt">👂 听一听，是哪一个？</div>`,
+      say: [{ text: t.en, lang: 'en-US' }, { text: t.zh, lang: 'zh-CN' }],
+      opts: shuffleArr([questOpt(t.em, true, { speak: questSayEn(t.en) }), ...dis.map(d => questOpt(d.em, false, { speak: questSayEn(d.en) }))]),
+    };
+  });
+}
+
+/* ---------- 古诗词轨：一首诗一个小关，一轮 = 整首诗逐句接龙（前半正向 / 后半反向） ---------- */
+function questPoemLineOpt(line, ok) { return questOpt(line[0], ok, { sub: line[1], speak: questSay(line[0], 0.8) }); }
+function questPoemRound(poem) {
+  const L = poem.lines;
+  const other = QUEST_POEMS.filter(p => p !== poem).flatMap(p => p.lines);
+  const qs = [];
+  for (let i = 1; i < L.length; i++) {
+    const dis = shuffleArr(other.filter(x => x[0] !== L[i][0])).slice(0, 2);
+    qs.push({
+      promptHtml: `<div class="quiz-prompt">${poem.em} 「${poem.t}」的下一句是？</div><div class="quest-poem-prev"><span class="quest-poem-txt">${L[i - 1][0]}</span><small class="quest-poem-py">${L[i - 1][1]}</small></div>`,
+      say: [...questSay(L[i - 1][0], 0.8), questSay('下一句是什么？')],
+      opts: shuffleArr([questPoemLineOpt(L[i], true), ...dis.map(d => questPoemLineOpt(d, false))]),
+    });
+  }
+  /* 反向：出下一句猜上一句（取 2 处，避免与正向紧跟的同一句重复出反向题） */
+  if (L.length >= 3) {
+    const idxs = shuffleArr(L.map((_, i) => i).slice(2)).slice(0, 2);
+    idxs.forEach(i => {
+      const dis = shuffleArr(other.filter(x => x[0] !== L[i - 1][0])).slice(0, 2);
+      qs.push({
+        promptHtml: `<div class="quiz-prompt">${poem.em} 「${poem.t}」的上一句是？</div><div class="quest-poem-prev"><span class="quest-poem-txt">${L[i][0]}</span><small class="quest-poem-py">${L[i][1]}</small></div>`,
+        say: [...questSay(L[i][0], 0.8), questSay('猜猜它的上一句')],
+        opts: shuffleArr([questPoemLineOpt(L[i - 1], true), ...dis.map(d => questPoemLineOpt(d, false))]),
+      });
+    });
+  }
+  return qs;
+}
+
+/* ---------- 四轨配置包（learn.js 通用引擎 / pages.js 关卡页共用） ----------
+   stage.levels 的 round() 返回该轮题目数组；key 必须稳定（存档进度以 key 记录） */
+function questTracks() {
+  return [
+    {
+      key: 'pinyin', name: '拼音消灭闯关', em: '🚂', grad: 'g-lavender', rewardKey: 'questPinyin',
+      sub: '读字识拼音 · 读拼音识字',
+      stages: [
+        { name: '拼音基础', levels: PINYIN_GROUPS.map((g, gi) => ({
+          key: 'py0-' + gi, title: g.name, sub: `${g.items.length} 个拼音`, round: () => questPyRound(questPyPool().filter(x => x.gi === gi), 6),
+        })) },
+        { name: '单个字', levels: Array.from({ length: 14 }, (_, i) => ({
+          key: 'py1-' + i, title: `常用字 ${i + 1}`, sub: `汉字小课堂第 ${i * 3 + 1}-${Math.min(42, i * 3 + 3)} 组 · 看字选拼音 · 看拼音选字`,
+          round: () => questPyOfCharPoolRound(questHanziPool(i * 3, i * 3 + 3), 8),
+        })) },
+        { name: '组词', levels: Array.from({ length: 14 }, (_, i) => ({
+          key: 'py2-' + i, title: `组词 ${i + 1}`, sub: `汉字小课堂第 ${i * 3 + 1}-${Math.min(42, i * 3 + 3)} 组组词 · 看词选拼音 · 看拼音选词`,
+          round: () => questWordRound(questWordPool(i * 3, i * 3 + 3), 8),
+        })) },
+        { name: '成语', levels: Array.from({ length: 10 }, (_, i) => {
+          const chars = CHENGYU_GROUPS.flatMap(g => g.chars);
+          const c1 = chars[i * 2], c2 = chars[i * 2 + 1];
+          return {
+            key: 'py3-' + i, title: `龙头 ${i + 1} · ${c1}${c2}`, sub: `「${c1}」「${c2}」龙头接龙 · 看成语选拼音 · 看拼音选成语`,
+            round: () => questCyRound(questChengyuPoolByChars([c1, c2]), 8),
+          };
+        }) },
+        { name: '短句', levels: ['生活小句 1', '生活小句 2', '礼貌好习惯', '谚语俗语', '古诗名句', '四季自然', '数字与常识'].map((name, i) => ({
+          key: 'py4-' + i, title: name, sub: '看句选拼音 · 看拼音读句', round: () => questSentenceRound(QUEST_SENTENCES.map(s => ({ s: s[0], py: s[1], em: s[2] })).slice(i * 12, i * 12 + 12), 6),
+        })) },
+      ],
+    },
+    {
+      key: 'math', name: '数学消灭闯关', em: '💯', grad: 'g-rose', rewardKey: 'questMath',
+      sub: '数数 · 口算 · 口诀填空',
+      stages: [
+        { name: '数数', levels: [
+          { key: 'ma0-0', title: '数一数 1-5', sub: '看图数数 · 听数选图', round: () => questCountRound(0, 5, 8) },
+          { key: 'ma0-1', title: '数一数 6-10', sub: '看图数数 · 听数选图', round: () => questCountRound(5, 10, 8) },
+        ] },
+        { name: '加减法', levels: [
+          { key: 'ma1-0', title: '一位数加减', sub: '看算式选答案', round: () => questCalcRound([() => { const a = rnd(1, 8), b = rnd(1, 9 - a); return quizOf(a, '+', b, a + b); }, () => { const a = rnd(3, 9), b = rnd(1, a - 1); return quizOf(a, '-', b, a - b); }], 8) },
+          { key: 'ma1-1', title: '进位与借位', sub: '个位满十进一 · 不够借一', round: () => questCalcRound([addCarry, subBorrow], 8) },
+          { key: 'ma1-2', title: '百数大挑战', sub: '100 以内混合口算', round: () => questCalcRound([anyCalc], 8) },
+        ] },
+        { name: '乘法口诀', levels: [
+          { key: 'ma2-0', title: '1-3 的口诀', sub: '算式选答案 · 口诀填空', round: () => questMultRound(0, 3, 8) },
+          { key: 'ma2-1', title: '4-6 的口诀', sub: '算式选答案 · 口诀填空', round: () => questMultRound(3, 6, 8) },
+          { key: 'ma2-2', title: '7-9 的口诀', sub: '算式选答案 · 口诀填空', round: () => questMultRound(6, 9, 8) },
+        ] },
+      ],
+    },
+    {
+      key: 'english', name: '英语消灭闯关', em: '🔤', grad: 'g-blue', rewardKey: 'questEnglish',
+      sub: '字母 · 看图选词 · 听音辨词',
+      stages: [
+        { name: '字母', levels: [[0, 8], [8, 17], [17, 26]].map((r, i) => ({
+          key: 'en0-' + i, title: `${LETTERS[r[0]].L} - ${LETTERS[r[1] - 1].L}`, sub: '听音选字母 · 看字母选词图', round: () => questLetterRound(r[0], r[1], 8),
+        })) },
+        { name: '看图选词', levels: [[0, 3], [3, 6], [6, 8]].map((r, i) => ({
+          key: 'en1-' + i, title: `主题词 1-${i + 1}`, sub: WORD_THEMES.slice(r[0], r[1]).map(t => t.name).join(' · '), round: () => questEnWordRound(questWordThemes(r[0], r[1]), 8),
+        })) },
+        { name: '听音辨词', levels: [[0, 3], [3, 6], [6, 8]].map((r, i) => ({
+          key: 'en2-' + i, title: `听一听 1-${i + 1}`, sub: '听音选图 · 听音选词', round: () => questEnWordRound(questWordThemes(r[0], r[1]), 8),
+        })) },
+      ],
+    },
+    {
+      key: 'poem', name: '古诗词接龙', em: '📜', grad: 'g-pink', rewardKey: 'questPoem',
+      sub: '出上一句接下一句 · 出下一句猜上一句',
+      stages: ['启蒙短诗', '五言绝句', '进阶七言'].map((name, st) => ({
+        name, levels: QUEST_POEMS.filter(p => p.st === st).map((poem, i) => ({
+          key: `po${st}-${i}`, title: poem.t, sub: `${poem.a} · 整首接龙`, round: () => questPoemRound(poem),
+        })),
+      })),
+    },
+  ];
+}
+function questTrackOf(key) { return questTracks().find(t => t.key === key) || null; }

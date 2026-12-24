@@ -82,7 +82,7 @@ async function main() {
   await sleep(1800);
 
   /* ① 首页成语接龙卡片 */
-  check('首页有成语接龙卡片', await evalInPage(`() => !!document.querySelector('.module.m-rose[data-go="#/learn/chengyu"]')`));
+  check('首页有成语接龙卡片', await evalInPage(`() => !!document.querySelector('.module.m-orange[data-go="#/learn/chengyu"]')`));
 
   /* ② 进入模块学习页 */
   await evalInPage(`() => { location.hash = '#/learn/chengyu'; return true; }`);
