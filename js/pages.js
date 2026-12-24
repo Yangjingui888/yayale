@@ -629,41 +629,40 @@ Pages.parent = (el, arg, done) => {
   const s = Store.state, st = Store.stats();
   const fmtMin = Math.max(s.minutes, Math.floor(s.seconds / 60));
   el.innerHTML = `
-    <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
-      <div><h1>家长中心</h1><small>陪伴每一点小小成长 · 数据仅保存在本机</small></div></div>
+    <div class="parent-top"><span class="brand-chip">🌱 芽芽乐</span><h1>家长中心</h1></div>
 
-    <div class="parent-card"><h3>本周学习小报告</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">📊</span><h3>本周学习小报告</h3></div>
       <div class="stats">
-        <div class="stat"><b>${st.learned.letters}</b><span>已学字母</span></div>
-        <div class="stat"><b>${st.learned.words}</b><span>已学单词</span></div>
-        <div class="stat"><b>${st.learned.hanzi}</b><span>已学汉字</span></div>
-        <div class="stat"><b>${st.learned.pinyin}</b><span>已学拼音</span></div>
-        <div class="stat"><b>${st.learned.math || 0}</b><span>已学数学</span></div>
-        <div class="stat"><b>${st.learned.chengyu || 0}</b><span>已学接龙</span></div>
-        <div class="stat"><b>${fmtMin}min</b><span>总学习时长</span></div>
-      </div></div>
-      <button class="primary btn-soft rp-more" id="goReport">查看完整学习报告 →</button>
+        <div class="stat"><span class="stat-ico stx ico-lavender">ABC</span><div class="stat-main"><span>已学字母</span><b>${st.learned.letters}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-sun">词</span><div class="stat-main"><span>已学单词</span><b>${st.learned.words}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-pink">字</span><div class="stat-main"><span>已学汉字</span><b>${st.learned.hanzi}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-blue">拼</span><div class="stat-main"><span>已学拼音</span><b>${st.learned.pinyin}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-sun">➗</span><div class="stat-main"><span>已学数学</span><b>${st.learned.math || 0}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-lavender">🔗</span><div class="stat-main"><span>已学接龙</span><b>${st.learned.chengyu || 0}</b></div></div>
+        <div class="stat wide"><span class="stat-ico ico-blue">🕐</span><div class="stat-main"><span>总学习时长</span><b>${fmtMin}min</b></div></div>
+      </div>
+      <button class="primary rp-more" id="goReport">查看完整学习报告 →</button></div>
 
-    <div class="parent-card"><h3>宠物养成数据</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">🐾</span><h3>宠物养成数据</h3></div>
       <div class="stats">
-        <div class="stat"><b>${st.petsUnlocked} / 26</b><span>已解锁宠物</span></div>
-        <div class="stat"><b>${st.stars} ⭐</b><span>星星余额</span></div>
-        <div class="stat"><b>${st.lifetime}</b><span>累计积分</span></div>
-        <div class="stat"><b>Lv.${st.avgLevel}</b><span>平均好感等级</span></div>
-        <div class="stat"><b>${st.foodTotal}</b><span>食物库存总量</span></div>
+        <div class="stat"><span class="stat-ico ico-lavender">🐾</span><div class="stat-main"><span>已解锁宠物</span><b>${st.petsUnlocked} / 26</b></div></div>
+        <div class="stat"><span class="stat-ico ico-sun">⭐</span><div class="stat-main"><span>星星余额</span><b>${st.stars} ⭐</b></div></div>
+        <div class="stat"><span class="stat-ico ico-sun">🏅</span><div class="stat-main"><span>累计积分</span><b>${st.lifetime}</b></div></div>
+        <div class="stat"><span class="stat-ico ico-pink">❤️</span><div class="stat-main"><span>平均好感等级</span><b>Lv.${st.avgLevel}</b></div></div>
+        <div class="stat wide"><span class="stat-ico ico-sun">🍚</span><div class="stat-main"><span>食物库存总量</span><b>${st.foodTotal}</b></div></div>
       </div></div>
 
-    <div class="parent-card"><h3>使用设置</h3>
-      <div class="setting"><div>每日学习时长<small id="timerHint">本次学习 ${s.timer} 分钟后温柔提醒休息</small></div>
-        <div class="timer-btns" id="timerBtns">${[5, 10, 15].map(m => `<button class="timer-btn ${s.timer === m ? 'active' : ''}" data-min="${m}">${m}分钟</button>`).join('')}</div></div>
-      <div class="setting"><div>动画效果<small>低配设备可以关闭</small></div>
-        <button class="switch ${s.motion ? 'on' : ''}" id="motionSwitch"><i></i></button></div>
-      <div class="setting"><div>纯净模式<small>无广告 · 无外部跳转 · 正向鼓励</small></div>
-        <button class="switch ${s.clean ? 'on' : ''}" id="cleanSwitch"><i></i></button></div>
-      <button class="primary btn-soft" style="margin-top:14px" id="rstBtn">重置本机体验数据</button>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">⚙️</span><h3>使用设置</h3></div>
+      <div class="setting"><span class="s-ico ico-blue">⏰</span><div><b>每日学习时长</b><small id="timerHint">本次学习 ${s.timer} 分钟后温柔提醒休息</small></div></div>
+      <div class="seg" id="timerBtns">${[5, 10, 15].map(m => `<button class="timer-btn ${s.timer === m ? 'active' : ''}" data-min="${m}">${m}分钟</button>`).join('')}</div>
+      <div class="setting"><span class="s-ico ico-lavender">🎬</span><div><b>动画效果</b><small>低配设备可以关闭</small></div>
+        <button class="switch ${s.motion ? 'on' : ''}" id="motionSwitch" aria-label="动画效果开关"><i></i></button></div>
+      <div class="setting"><span class="s-ico ico-green">🛡️</span><div><b>纯净模式</b><small>无广告 · 无外部跳转 · 正向鼓励</small></div>
+        <button class="switch ${s.clean ? 'on' : ''}" id="cleanSwitch" aria-label="纯净模式开关"><i></i></button></div>
+      <div class="t-center" style="margin-top:14px"><button class="btn-outline" id="rstBtn">重置本机体验数据</button></div>
     </div>
 
-    <div class="parent-card"><h3>💾 存档备份（换设备时迁移）</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">☁️</span><h3>存档备份（换设备时迁移）</h3></div>
       <p class="t-hint" style="margin-bottom:10px">导出存档码保存到安全的地方，在新设备粘贴即可恢复。</p>
       <div class="data-btns">
         <button class="data-btn d-export" id="exp"><span class="db-em">📤</span>导出存档码</button>
@@ -671,7 +670,6 @@ Pages.parent = (el, arg, done) => {
       </div>
     </div>`;
 
-  el.querySelector('#pgBack').onclick = () => { TTS.stop(); location.hash = '#/home'; };
   el.querySelector('#goReport').onclick = () => { UI.sfx.tap(); location.hash = '#/report'; };
   el.querySelectorAll('#timerBtns .timer-btn').forEach(b => b.onclick = () => {
     Store.state.timer = +b.dataset.min; Store.save();
@@ -737,20 +735,23 @@ Pages.report = (el) => {
   const hasMiss = rpt.days.some(d => !d.covered);
   const noData = rpt.days.every(d => !d.covered);
   const recent = Store.recordList().slice(0, 20);
+  /* 闯关轨道行的浅色底沿用轨道渐变类（g-*），低层 data.js 合法引用 */
+  const gradOf = {};
+  questTracks().forEach(t => { gradOf[t.key] = t.grad; });
 
   el.innerHTML = `
     <div class="sub-top back-row"><button class="back" id="pgBack">‹</button>
       <div><h1>学习报告</h1><small>${Store.user || ''} · 数据仅保存在本机 · 只看成长，不打扰孩子</small></div></div>
 
-    <div class="parent-card"><h3>📈 学习总览（累计）</h3>
-      <div class="stats">
-        <div class="stat"><b>${ov.minutes}min</b><span>总学习时长</span></div>
-        <div class="stat"><b>${ov.lessons}</b><span>已完成课时</span></div>
-        <div class="stat"><b>${ov.lifetimePoints}</b><span>累计积分</span></div>
-        <div class="stat"><b>${ov.stars} ⭐</b><span>星星余额</span></div>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">📈</span><h3>学习总览（累计）</h3></div>
+      <div class="ov-tiles">
+        <div class="ov-tile t-blue"><span class="ov-ico">⏱️</span><b>${ov.minutes}min</b><span>总学习时长</span></div>
+        <div class="ov-tile t-lav"><span class="ov-ico">🚩</span><b>${ov.lessons}</b><span>已完成课时</span></div>
+        <div class="ov-tile t-pink"><span class="ov-ico">🪙</span><b>${ov.lifetimePoints}</b><span>累计积分</span></div>
+        <div class="ov-tile t-sun"><span class="ov-ico">⭐</span><b>${ov.stars}</b><span>星星余额</span></div>
       </div></div>
 
-    <div class="parent-card"><h3>📚 模块进度</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">📚</span><h3>模块进度</h3></div>
       <div class="rp-mods">${MODULE_KEYS.map(m => {
         const md = rpt.modules[m] || { learned: 0, total: totals[m] };
         const pct = md.total ? Math.min(100, Math.round(md.learned / md.total * 100)) : 0;
@@ -759,31 +760,34 @@ Pages.report = (el) => {
           <small class="rp-mod-n">${md.learned} / ${md.total}${md.total ? '' : ' · 待开放'}</small></div>`;
       }).join('')}</div></div>
 
-    <div class="parent-card"><h3>🗓️ 近 14 天活跃</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">🗓️</span><h3>近 14 天活跃</h3></div>
       <div class="rp-days">${rpt.days.map(d => `
         <div class="rp-day"><span class="rp-day-col ${d.covered ? '' : 'miss'}" style="height:${d.count ? Math.max(6, Math.round(d.count / maxDay * 72)) : 4}px"></span><small>${d.label}</small></div>`).join('')}</div>
       <p class="t-hint">${noData ? '还没有练习记录，从今天开始积累吧～' : '按每天完成的练习次数统计' + (hasMiss ? ' · 更早的天数超出记录保存范围，如实留空' : '')}</p></div>
 
-    <div class="parent-card"><h3>⭐ 练习熟练度</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">⭐</span><h3>练习熟练度</h3></div>
       ${kinds.length ? `<div class="rp-kind-list">${kinds.map(k => `
         <div class="rp-kind"><b>${k.icon} ${k.label}</b><small>练过 ${k.count} 次 · 平均 ${k.avg} 星</small></div>`).join('')}</div>`
       : '<p class="t-hint">还没做过练习，去学习乐园逛逛吧～</p>'}</div>
 
-    <div class="parent-card"><h3>🎡 闯关乐园</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">🎡</span><h3>闯关乐园</h3></div>
       <div class="rp-quest">${rpt.tracks.map(t => `
-        <div class="rp-track"><b>${t.em} ${t.name}</b>${t.played
-          ? `<small>已解锁 ${t.unlockedStages} / ${t.stages} 阶 · 完美通关 ${t.perfect} 次${t.bestStars ? ' · 最高 ' + t.bestStars + ' 星' : ''}</small>
-             <span class="bar rp-bar"><i style="width:${t.levels ? Math.round(t.doneLevels / t.levels * 100) : 0}%"></i></span>
-             <small>已通 ${t.doneLevels} / ${t.levels} 关</small>`
-          : '<small>还没闯过关，去闯关乐园看看吧～</small>'}</div>`).join('')}</div></div>
+        <div class="rp-track-row ${gradOf[t.key] || 'g-lavender'}">
+          <span class="rt-ico">${t.em}</span>
+          <div class="rt-main"><b>${t.name}</b><small>${t.played
+            ? `已解锁 ${t.unlockedStages} / ${t.stages} 阶 · 完美通关 ${t.perfect} 次${t.bestStars ? ' · 最高 ' + t.bestStars + ' 星' : ''}`
+            : '还没闯过关，去闯关乐园看看吧～'}</small></div>
+          <button class="rt-go" data-go="#/questtrack/${t.key}" aria-label="进入${t.name}">›</button>
+        </div>`).join('')}</div></div>
 
-    <div class="parent-card"><h3>🕒 最近练习</h3>
+    <div class="parent-card"><div class="card-head"><span class="card-ico">🕒</span><h3>最近练习</h3></div>
       ${recent.length ? recent.map(recRowHtml).join('')
       : '<p class="t-hint">还没有练习记录，完成一次练习就会出现在这里～</p>'}</div>
 
     <p class="study-sub" style="text-align:center">学习有奖励 · 只鼓励 · 不惩罚</p>`;
 
   el.querySelector('#pgBack').onclick = () => { UI.sfx.tap(); location.hash = '#/parent'; };
+  el.querySelectorAll('.rt-go').forEach(b => b.onclick = () => { UI.sfx.tap(); location.hash = b.dataset.go; });
 };
 
 /* ---------- 记录行公用：星级 + 练习名 + 积分 + 日期（评分 1-3 星，旧记录无分按 3） ---------- */
@@ -820,7 +824,7 @@ function starsHtml(n) {
 }
 function recRowHtml(r) {
   const d = new Date(r.completedAt);
-  return `<div class="rec-row"><div class="rec-main"><b>${r.title}</b><small>${PRACTICE_LABEL[r.kind] || r.kind} · 获得 ${r.value} 🟡 · ${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</small></div>${starsHtml(r.score)}</div>`;
+  return `<div class="rec-row"><span class="rec-ico" aria-hidden="true">${r.title.slice(0, 1)}</span><div class="rec-main"><b>${r.title}</b><small>${PRACTICE_LABEL[r.kind] || r.kind} · 获得 ${r.value} 🟡 · ${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}</small></div>${starsHtml(r.score)}</div>`;
 }
 
 /* ---------- ⑦ 登录 / 注册（本机账号，未登录时唯一入口） ---------- */
@@ -830,6 +834,7 @@ Pages.login = (el) => {
   const draw = () => {
     el.innerHTML = `
       <div class="login-wrap">
+        ${mode === 'reg' ? '<img class="login-art" src="assets/home/rabbit.webp" width="160" height="135" alt="">' : ''}
         <div class="login-brand"><span class="lb-mark">芽</span><div><b>芽芽乐</b><small>中英双语启蒙小屋</small></div></div>
         <div class="login-card">
           <div class="login-tabs">
